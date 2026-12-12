@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {parseCSV,toWords,recordRating,createSession,nextInSession,rateInSession,parseSheetUrl,dueCounts,learnedWordCount,compareLetters,retainWordIds} from './engine.mjs';
+import {parseCSV,toWords,recordRating,createSession,nextInSession,rateInSession,parseSheetUrl,dueCounts,learnedWordCount,nextModeAfterTraining,compareLetters,retainWordIds} from './engine.mjs';
 test('quoted commas and line breaks in CSV',()=>{const rows=parseCSV('Русский,Испанский\n"красивый, милый","lindo, bonito"\n"строка\n2",casa');assert.equal(rows[1][0],'красивый, милый');assert.equal(rows[2][0],'строка\n2');});
 test('header mapping and persistent IDs',()=>{const words=toWords([['ES','ID','RU'],['casa','one','дом']]);assert.deepEqual(words,[{id:'id:one',ru:'дом',es:'casa',sheetRow:2}]);});
 test('mastered marks count as learned without creating review progress',()=>{
@@ -8,6 +8,11 @@ test('mastered marks count as learned without creating review progress',()=>{
  const flags={[words[1].id]:{mastered:{enabled:true,at:1200}},[words[2].id]:{mastered:{enabled:false,at:1300}}};
  assert.equal(learnedWordCount(words,progress,flags),2);
  assert.equal(progress[words[1].id],undefined);
+});
+test('finishing special words automatically starts main training unless blocked',()=>{
+ assert.equal(nextModeAfterTraining('repeat',false),'normal');
+ assert.equal(nextModeAfterTraining('repeat',true),null);
+ assert.equal(nextModeAfterTraining('normal',false),null);
 });
 test('translation correction keeps original progress ID',()=>{
  const previous=toWords([['ES','RU'],['casa','дом'],['perro','собака']]);
