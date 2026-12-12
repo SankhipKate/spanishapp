@@ -12,12 +12,28 @@ test('translation correction keeps original progress ID',()=>{
  assert.equal(result[2].id,updated[2].id);
  assert.equal(dueCounts(result,{[previous[0].id]:recordRating(null,'easy',1000)}).new,2);
 });
+test('unique Spanish word keeps its ID after translation edit and row shifts',()=>{
+ const previous=toWords([['ES','RU'],['buenos días','доброе утро'],['casa','дом']]);
+ const updated=toWords([['ES','RU'],['casa','дом'],['buenos días','доброе утро, здравствуйте']]);
+ const result=retainWordIds(updated,previous);
+ assert.equal(result[1].id,previous[0].id);
+ assert.equal(result[1].ru,'доброе утро, здравствуйте');
+});
 test('duplicate Spanish words are not silently conflated',()=>{
  const previous=toWords([['ES','RU'],['banco','банк'],['banco','скамейка']]);
  const updated=toWords([['ES','RU'],['banco','финансовый банк'],['banco','скамейка']]);
  const result=retainWordIds(updated,previous);
- assert.equal(result[0].id,updated[0].id);
- assert.equal(result[1].id,updated[1].id);
+ assert.equal(result[0].id,previous[0].id);
+ assert.equal(result[1].id,previous[1].id);
+ assert.notEqual(result[0].id,result[1].id);
+});
+test('translation edits retain IDs for duplicate Spanish rows by sheet row',()=>{
+ const previous=toWords([['ES','RU'],['acá','убрать'],['acá','сюда']]);
+ const updated=toWords([['ES','RU'],['acá','сюда, здесь'],['acá','сюда']]);
+ const result=retainWordIds(updated,previous);
+ assert.deepEqual(result.map(word=>word.id),previous.map(word=>word.id));
+ assert.equal(result[0].ru,'сюда, здесь');
+ assert.equal(result[1].ru,'сюда');
 });
 test('explicit stable IDs remain authoritative',()=>{
  const previous=toWords([['ES','ID','RU'],['casa','one','дом']]);

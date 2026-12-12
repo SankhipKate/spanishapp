@@ -50,18 +50,31 @@ export function toWords(rows, {includeSheetCell=false}={}){
 // Keep the stored word identity when only its Russian translation changes.
 // Ambiguous Spanish spellings remain untouched to avoid mixing different words.
 export function retainWordIds(nextWords, previousWords){
-  const bySpanish=new Map(), nextCounts=new Map();
+  const bySpanish=new Map(), nextCounts=new Map(), previousByRow=new Map(), nextRows=new Map();
   const key=w=>String(w.es||'').trim().toLocaleLowerCase('es');
   for(const w of previousWords||[]){
     const k=key(w);
     if(!k)continue;
     const entries=bySpanish.get(k)||[];
     entries.push(w);bySpanish.set(k,entries);
+    if(Number.isInteger(w.sheetRow)){
+      const rowKey=`${w.sheetRow}|${k}`;
+      const rows=previousByRow.get(rowKey)||[];rows.push(w);previousByRow.set(rowKey,rows);
+    }
   }
-  for(const w of nextWords){const k=key(w);nextCounts.set(k,(nextCounts.get(k)||0)+1);}
+  for(const w of nextWords){
+    const k=key(w);nextCounts.set(k,(nextCounts.get(k)||0)+1);
+    if(Number.isInteger(w.sheetRow)){
+      const rowKey=`${w.sheetRow}|${k}`;
+      nextRows.set(rowKey,(nextRows.get(rowKey)||0)+1);
+    }
+  }
   return nextWords.map(w=>{
     if(w.id.startsWith('id:'))return w;
-    const k=key(w), candidates=bySpanish.get(k)||[];
+    const k=key(w), rowKey=Number.isInteger(w.sheetRow)?`${w.sheetRow}|${k}`:'', rowCandidates=previousByRow.get(rowKey)||[];
+    if(rowCandidates.length===1&&nextRows.get(rowKey)===1&&rowCandidates[0].id&&!rowCandidates[0].id.startsWith('id:'))
+      return {...w,id:rowCandidates[0].id};
+    const candidates=bySpanish.get(k)||[];
     if(nextCounts.get(k)!==1||candidates.length!==1)return w;
     const old=candidates[0];
     if(!old.id||old.id.startsWith('id:'))return w;
