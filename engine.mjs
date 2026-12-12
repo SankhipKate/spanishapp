@@ -230,6 +230,10 @@ export function learnedWordCount(words,progress={},flags={}){
  return (words||[]).filter(word=>!!progress[word.id]||flags[word.id]?.mastered?.enabled===true).length;
 }
 
+export function nextModeAfterTraining(mode,blocked=false){
+ return mode==='repeat'&&!blocked?'normal':null;
+}
+
 // Highlight differences without counting Spanish accent marks as mistakes.
 export function compareLetters(typed, expected){
  // Levenshtein alignment keeps shared letters unmarked even when one
