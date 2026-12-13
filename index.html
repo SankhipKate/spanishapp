@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="stylesheet" href="./style.css?v=370" />
+  <link rel="stylesheet" href="./style.css?v=371" />
   <title>Слова — тренажёр переводов</title>
 </head>
 <body>
@@ -57,19 +57,17 @@
           <div class="progress-dictionary-heading"><h2>Словарь</h2><button id="history-refresh" class="secondary" type="button">Обновить</button></div>
           <div id="history-refresh-message" class="inline-msg" role="status" aria-live="polite"></div>
           <div class="progress-cards progress-three">
-            <div class="progress-tile"><strong id="total-words">0</strong><span>Всего</span></div>
-            <div class="progress-tile"><strong id="p-learned">0</strong><span>Изучено</span></div>
-            <div class="progress-tile"><strong id="new-words">0</strong><span>Новых</span></div>
+            <div class="progress-tile"><strong id="total-words">0</strong><span>Всего</span><span class="muted tiny" id="p-total-percent">—</span></div>
+            <div class="progress-tile"><strong id="p-learned">0</strong><span>Изучено</span><span class="muted tiny" id="p-learned-percent">—</span></div>
+            <div class="progress-tile"><strong id="new-words">0</strong><span>Новых</span><span class="muted tiny" id="p-new-percent">—</span></div>
           </div>
-          <div class="study-progress-track" role="progressbar" aria-label="Доля изученных слов" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="learned-progress-bar"><div id="learned-progress-fill"></div></div>
-          <p class="muted tiny" id="learned-progress-caption"></p>
         </section>
         <section class="progress-section" aria-label="Результаты изучения">
           <h2>Результаты изучения</h2>
           <div class="progress-cards progress-three">
-            <div class="progress-tile"><strong id="p-easy">0</strong><span>Знаю</span></div>
-            <div class="progress-tile"><strong id="p-hard">0</strong><span>Сомневаюсь</span><span class="muted tiny" id="p-hard-percent">— от «Знаю»</span></div>
-            <div class="progress-tile"><strong id="p-again">0</strong><span>Не знаю</span></div>
+            <div class="progress-tile"><strong id="p-easy">0</strong><span>Знаю</span><span class="muted tiny" id="p-easy-percent">—</span></div>
+            <div class="progress-tile"><strong id="p-hard">0</strong><span>Сомневаюсь</span><span class="muted tiny" id="p-hard-percent">—</span></div>
+            <div class="progress-tile"><strong id="p-again">0</strong><span>Не знаю</span><span class="muted tiny" id="p-again-percent">—</span></div>
           </div>
         </section>
         <div class="panel"><h2>Когда повторять</h2><div id="schedule-list"></div><button id="schedule-list-toggle" class="secondary hidden" type="button" aria-controls="schedule-list" aria-expanded="false">Развернуть</button></div>
@@ -102,6 +100,6 @@
   </div>
   <dialog id="login-dialog"><form method="dialog" class="dialog-inner"><div class="dialog-header"><h2>Вход</h2><button value="cancel" class="close" aria-label="Закрыть">×</button></div><p class="muted">Войди через Google для синхронизации между устройствами. Существующую резервную копию можно импортировать после входа.</p><button id="google-login" type="button" class="primary full">Войти через Google</button><p class="muted">Или войди по электронной почте:</p><label for="login-email">Email</label><input id="login-email" type="email" placeholder="name@example.com"/><button id="send-login" type="button" class="primary full">Отправить ссылку для входа</button><p id="login-message" class="inline-msg"></p><button id="logout" type="button" class="text-button hidden">Выйти из аккаунта</button></form></dialog>
   <script src="./config.js"></script>
-  <script type="module" src="./app.js?v=375"></script>
+  <script type="module" src="./app.js?v=376"></script>
 </body>
 </html>
