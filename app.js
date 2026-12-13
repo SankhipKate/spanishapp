@@ -5,9 +5,9 @@ import {mergeReviewMaps,mergeHistoryEvents as mergeHistoryEventsCore} from './sy
 import {mergeFlagMaps} from './word-flags.mjs?v=34';
 import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
-import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf} from './vocabulary-growth.mjs?v=1';
+import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.15';
+const APP_VERSION='0.36.16';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -369,7 +369,7 @@ function renderHistory(){
  const buckets=new Map();
  const getDay=key=>{if(!buckets.has(key))buckets.set(key,{legacy:new Set(),summary:daily.get(key)||null,added:0});return buckets.get(key)};
  for(const key of daily.keys())getDay(key);
- for(const [key,ids] of Object.entries(state.wordAdditions))getDay(key).added=ids.length;
+ for(const [key,ids] of Object.entries(state.wordAdditions))getDay(key).added=uniqueVocabularyAdditionCount(ids);
  // Retain recoverable old-day evidence without double-counting later journal entries.
  const recorded=new Set(journal.map(e=>`${e.id}|${e.at}`));
  for(const [id,r] of reviewed){
@@ -456,10 +456,11 @@ async function readSheetWords(sheet,{locateCell=false}={}){
 async function refreshSheet(messageId='sheet-message'){if(!state.sheet){note(messageId,'Сначала добавь ссылку на таблицу.');return;}
   note(messageId,'Читаю Google Таблицу…');try{const {words}=await readSheetWords(parseSheetUrl(state.sheet));
     if(!words.length)throw new Error('В таблице не найдены слова с заполненными русским и испанским переводами.');
-    const addedIds=state.source==='sheet'&&state.words.length?newlySeenWordIds(state.words,words,state.wordAdditions):[];
+    const retainedWords=retainWordIds(words,state.words);
+    const addedIds=state.source==='sheet'&&state.words.length?newlySeenWordIds(state.words,retainedWords,state.wordAdditions):[];
     const addedOn=localDayKey(Date.now());
     if(addedIds.length)state.wordAdditions=mergeWordAdditionMaps(state.wordAdditions,{[addedOn]:addedIds});
-    state.words=retainWordIds(words,state.words);await migrateLocalWordState();state.source='sheet';state.session=null;await saveLocal();
+    state.words=retainedWords;await migrateLocalWordState();state.source='sheet';state.session=null;await saveLocal();
     if(state.user&&addedIds.length)try{await syncVocabularyAdditions(addedIds.map(wordId=>({wordId,addedOn})));state.wordAdditionSyncError=false;}catch(error){state.wordAdditionSyncError=true;console.warn('Vocabulary additions sync failed:',error);}
     await saveProfile();if(state.user)await loadCloud();
     note(messageId,`Загружено ${words.length} слов. Прогресс сохранён.`);renderStudy();
