@@ -181,8 +181,14 @@ export function nextInSession(s){
     s.extra=s.mode==='post';
     return s.current;
   }
+  if(pending&&s.mode==='repeat'){
+    // Special words may not have enough remaining cards to finish the five-card gap.
+    // Let the app continue the pending retries in Main instead of recycling Specials.
+    s.transitionToMain=true;
+    return null;
+  }
   if(pending){
-    const pools=s.mode==='repeat'?[s.words,s.hardPool,s.pool]:s.mode==='post'?[s.hardPool,s.pool]:[s.hardPool,s.pool];
+    const pools=s.mode==='post'?[s.hardPool,s.pool]:[s.hardPool,s.pool];
     for(const group of pools){
       const candidates=group.filter(id=>allowed(id)&&!s.retry.some(r=>r.id===id));
       if(candidates.length){
@@ -228,6 +234,16 @@ export function dueCounts(words,progress,now=Date.now()){
 
 export function learnedWordCount(words,progress={},flags={}){
  return (words||[]).filter(word=>!!progress[word.id]||flags[word.id]?.mastered?.enabled===true).length;
+}
+
+export function continueRetriesInMain(previousSession,words,progress,now=Date.now(),random=Math.random){
+ const session=createSession(words,progress,now,false,random,{mode:'normal',poolWords:words});
+ const retries=previousSession.retry.map(item=>({...item,seen:[...item.seen]}));
+ const retryIds=new Set(retries.map(item=>item.id));
+ session.queue=session.queue.filter(id=>!retryIds.has(id));
+ session.retry=retries;
+ session.shown=new Set(previousSession.shown);
+ return session;
 }
 
 export function nextModeAfterTraining(mode,blocked=false){

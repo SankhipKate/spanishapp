@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {parseCSV,toWords,recordRating,createSession,nextInSession,rateInSession,parseSheetUrl,dueCounts,learnedWordCount,nextModeAfterTraining,compareLetters,retainWordIds} from './engine.mjs';
+import {parseCSV,toWords,recordRating,createSession,nextInSession,rateInSession,continueRetriesInMain,parseSheetUrl,dueCounts,learnedWordCount,nextModeAfterTraining,compareLetters,retainWordIds} from './engine.mjs';
 test('quoted commas and line breaks in CSV',()=>{const rows=parseCSV('Русский,Испанский\n"красивый, милый","lindo, bonito"\n"строка\n2",casa');assert.equal(rows[1][0],'красивый, милый');assert.equal(rows[2][0],'строка\n2');});
 test('header mapping and persistent IDs',()=>{const words=toWords([['ES','ID','RU'],['casa','one','дом']]);assert.deepEqual(words,[{id:'id:one',ru:'дом',es:'casa',sheetRow:2}]);});
 test('mastered marks count as learned without creating review progress',()=>{
@@ -13,6 +13,34 @@ test('finishing special words automatically starts main training unless blocked'
  assert.equal(nextModeAfterTraining('repeat',false),'normal');
  assert.equal(nextModeAfterTraining('repeat',true),null);
  assert.equal(nextModeAfterTraining('normal',false),null);
+});
+test('a special miss returns in Specials when five unique special cards remain',()=>{
+ const words='ABCDEFGHIJ'.split('').map(id=>({id,ru:id,es:id}));
+ const session=createSession(words.slice(0,6),{},1000,false,()=>0.999,{mode:'repeat',poolWords:words});
+ assert.equal(nextInSession(session),'A');rateInSession(session,'again');
+ for(const expected of ['B','C','D','E','F']){
+  assert.equal(nextInSession(session),expected);rateInSession(session,'easy');
+ }
+ assert.equal(nextInSession(session),'A');
+ assert.equal(session.mode,'repeat');
+ assert.equal(session.transitionToMain,undefined);
+});
+test('a special miss transfers to Main when fewer than five unique special cards remain',()=>{
+ const words='ABCDEFGHIJ'.split('').map(id=>({id,ru:id,es:id}));
+ const session=createSession(words.slice(0,5),{},1000,false,()=>0.999,{mode:'repeat',poolWords:words});
+ assert.equal(nextInSession(session),'A');rateInSession(session,'again');
+ for(const expected of ['B','C','D','E']){
+  assert.equal(nextInSession(session),expected);rateInSession(session,'easy');
+ }
+ assert.equal(nextInSession(session),null);
+ assert.equal(session.transitionToMain,true);
+ const main=continueRetriesInMain(session,words,{},1000,()=>0.999);
+ assert.equal(main.mode,'normal');
+ assert.deepEqual(main.retry[0],{id:'A',seen:['B','C','D','E']});
+ const fifth=nextInSession(main);
+ assert.equal(fifth,'F');
+ rateInSession(main,'easy');
+ assert.equal(nextInSession(main),'A');
 });
 test('translation correction keeps original progress ID',()=>{
  const previous=toWords([['ES','RU'],['casa','дом'],['perro','собака']]);
@@ -68,14 +96,18 @@ test('postpractice selects only hard and again, and hard/easy do not change sche
  assert.equal(nextInSession(s),'A');const r=rateInSession(s,'easy');assert.equal(r.extra,true);
  assert.equal(nextInSession(s),'B');rateInSession(s,'easy');assert.equal(nextInSession(s),null);
 });
-test('short special list borrows five different fillers from dictionary',()=>{
+test('short special list transfers unfinished retry to Main without repeating Special cards',()=>{
  const words=['A','B','C','D','E','F','G'].map(id=>({id}));
  const s=createSession(words.slice(0,2),{},1000,false,()=>0.999,{mode:'repeat',poolWords:words});
  assert.equal(nextInSession(s),'A');rateInSession(s,'again');
+ assert.equal(nextInSession(s),'B');rateInSession(s,'hard');
+ assert.equal(nextInSession(s),null);
+ assert.equal(s.transitionToMain,true);
+ const main=continueRetriesInMain(s,words,{},1000,()=>0.999);
  const fillers=[];
- for(let i=0;i<5;i++){const id=nextInSession(s);fillers.push(id);rateInSession(s,'hard');}
- assert.equal(new Set(fillers).size,5);assert.ok(!fillers.includes('A'));
- assert.equal(nextInSession(s),'A');
+ for(let i=0;i<4;i++){const id=nextInSession(main);fillers.push(id);rateInSession(main,'hard');}
+ assert.deepEqual(fillers,['C','D','E','F']);
+ assert.equal(nextInSession(main),'A');
 });
 test('single postpractice missed card is not displayed immediately',()=>{
  const words=['A','B','C','D','E','F'].map(id=>({id}));

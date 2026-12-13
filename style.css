@@ -68,8 +68,6 @@
 .progress-section{margin:20px 0 26px}
 .progress-section>h2{font-size:23px;margin:0 0 10px}
 .progress-cards.progress-three{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
-.study-progress-track{background:#e6efea;border-radius:100px;height:9px;overflow:hidden;margin:12px 0 4px}
-#learned-progress-fill{background:#127456;height:100%;width:0;transition:width .15s ease}
 .history-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .history-heading h2{margin:0}
 .history-days{font-size:14px;color:#617568}

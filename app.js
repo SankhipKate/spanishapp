@@ -1,4 +1,4 @@
-import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=371';
+import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,continueRetriesInMain,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=372';
 import {legacyWordTargetId,remapLegacyMasteredFlags} from './word-identity.mjs?v=1';
 import {readApiResponse,readAllRows} from './cloud-api.mjs?v=32';
 import {mergeReviewMaps,mergeHistoryEvents as mergeHistoryEventsCore} from './sync-merge.mjs?v=32';
@@ -7,7 +7,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.16';
+const APP_VERSION='0.36.17';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -195,8 +195,8 @@ function formatPrompt(value){
  }
  el.append(lead);
 }
-function setStudyMode(mode){
- state.studyMode=mode;state.session=null;state.displayedId=null;state.lastAnswer=null;state.correction=null;state.postInitialIds=null;state.postShownIds=new Set();
+function setStudyMode(mode,sessionOverride=null){
+ state.studyMode=mode;state.session=sessionOverride;state.displayedId=null;state.lastAnswer=null;state.correction=null;state.postInitialIds=null;state.postShownIds=new Set();
  for(const [id,value] of [['normal-training','normal'],['repeat-training','repeat'],['post-training','post']])$(id).classList.toggle('active',mode===value);
  renderStudy();
 }
@@ -249,6 +249,9 @@ function renderStudy(){
  }
  const id=nextInSession(state.session);
  if(!id){
+   if(state.studyMode==='repeat'&&state.session.transitionToMain){
+     setStudyMode('normal',continueRetriesInMain(state.session,pool,state.progress,Date.now(),Math.random));return;
+   }
    if(state.studyMode==='normal'&&!state.session.blocked&&state.reviewMode==='practice'&&postWords.length){setStudyMode('post');return;}
    const nextMode=nextModeAfterTraining(state.studyMode,state.session.blocked);
    if(nextMode){setStudyMode(nextMode);return;}
@@ -379,16 +382,19 @@ function renderHistory(){
  for(const oldDay of state.legacy?.days||[])getDay(oldDay);
 
  const learned=learnedWordCount(state.words,state.progress,state.flags);
+ const total=state.words.length;
+ const percentLabel=count=>{const percent=percentageOf(count,total);return percent===null?'—':`${percent}%`;};
+ $('p-total-percent').textContent=percentLabel(total);
  $('p-learned').textContent=learned;
- $('p-hard').textContent=ratings.hard;
- const doubtPercent=percentageOf(ratings.hard,ratings.easy);
- $('p-hard-percent').textContent=doubtPercent===null?'— от «Знаю»':`${doubtPercent}% от «Знаю»`;
+ $('p-learned-percent').textContent=percentLabel(learned);
+ $('new-words').textContent=total-learned;
+ $('p-new-percent').textContent=percentLabel(total-learned);
  $('p-easy').textContent=ratings.easy;
+ $('p-easy-percent').textContent=percentLabel(ratings.easy);
+ $('p-hard').textContent=ratings.hard;
+ $('p-hard-percent').textContent=percentLabel(ratings.hard);
  $('p-again').textContent=ratings.again;
- const total=state.words.length;const percent=total?Math.round(learned/total*100):0;
- $('learned-progress-fill').style.width=`${Math.min(percent,100)}%`;
- $('learned-progress-bar').setAttribute('aria-valuenow',Math.min(percent,100));
- $('learned-progress-caption').textContent=`Изучено ${learned} из ${total} слов · ${percent}%`;
+ $('p-again-percent').textContent=percentLabel(ratings.again);
  const trainingDays=[...buckets.values()].filter(day=>day.summary||day.legacy.size).length;
  $('p-days').textContent=`${trainingDays} ${plural(trainingDays,'день','дня','дней')} занятий`;
  const sorted=[...buckets].sort((a,b)=>b[0].localeCompare(a[0]));
