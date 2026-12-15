@@ -1,5 +1,5 @@
-const CACHE='slova-static-v55-stable';
-const ASSETS=['./','./index.html','./style.css?v=371','./app.js?v=377','./stable.mjs','./stable-map.mjs','./engine.mjs?v=372','./local-store.mjs?v=1','./vocabulary-growth.mjs?v=2','./word-identity.mjs?v=1','./cloud-api.mjs?v=32','./sync-merge.mjs?v=32','./word-flags.mjs?v=34','./manifest.webmanifest','./icon.svg','./apple-touch-icon.png','./config.js','./version.json','./sync-outbox.mjs?v=32'];
+const CACHE='slova-static-v56-stable-edit';
+const ASSETS=['./','./index.html','./style.css?v=371','./app.js?v=378','./stable.mjs?v=2','./stable-map.mjs','./engine.mjs?v=373','./local-store.mjs?v=1','./vocabulary-growth.mjs?v=2','./word-identity.mjs?v=1','./cloud-api.mjs?v=32','./sync-merge.mjs?v=32','./word-flags.mjs?v=34','./manifest.webmanifest','./icon.svg','./apple-touch-icon.png','./config.js','./version.json','./sync-outbox.mjs?v=32'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('slova-static-')&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.origin!==self.location.origin||e.request.method!=='GET')return;

@@ -37,6 +37,22 @@ export function toWords(rows, {includeSheetCell=false}={}){
     }
   }
   const words=[],seen=new Set();
+  const explicit=new Map();
+  if(id>=0)for(let i=firstRow+1;i<rows.length;i++){
+    const code=String(rows[i][id]??'').trim();
+    if(!code)continue;
+    if(explicit.has(code))throw Error('Одинаковый ID в строках '+explicit.get(code)+' и '+(i+1));
+    explicit.set(code,i+1);
+  }
+  if([...explicit.keys()].some(code=>/^sp[a-f0-9]{16}([a-f0-9]{16})?$/.test(code))){
+    for(let i=firstRow+1;i<rows.length;i++){
+      const code=String(rows[i][id]??'').trim();
+      const ru=String(rows[i][r]??'').trim(),es=String(rows[i][e]??'').split('/')[0].trim();
+      if(code&&(!ru||!es))throw Error('Неполная карточка в строке '+(i+1)+'. Проверь текст или удали строку целиком.');
+      if(ru&&es&&!/^sp[a-f0-9]{16}([a-f0-9]{16})?$/.test(code))
+        throw Error('Проверь ID в строке '+(i+1)+'. Дождись заполнения столбца C и обнови словарь.');
+    }
+  }
   for(let i=firstRow+(hasHeader||unknownHeading?1:0);i<rows.length;i++){
     const ru=String(rows[i][r]||'').trim(),es=String(rows[i][e]||'').split('/')[0].trim();if(!ru||!es)continue;
     const key=(id>=0&&rows[i][id])?`id:${rows[i][id].trim()}`:`text:${ru.toLocaleLowerCase('ru')}|${es.toLocaleLowerCase('es')}`;

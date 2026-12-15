@@ -1,5 +1,5 @@
-import {active,resolveId,validateSheet,migrate} from './stable.mjs';
-import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,continueRetriesInMain,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=372';
+import {active,resolveId,validateSheet,migrate,removedCards} from './stable.mjs?v=2';
+import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,continueRetriesInMain,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=373';
 import {legacyWordTargetId,remapLegacyMasteredFlags} from './word-identity.mjs?v=1';
 import {readApiResponse,readAllRows} from './cloud-api.mjs?v=32';
 import {mergeReviewMaps,mergeHistoryEvents as mergeHistoryEventsCore} from './sync-merge.mjs?v=32';
@@ -8,7 +8,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.18';
+const APP_VERSION='0.36.19';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -437,7 +437,7 @@ function plural(n,one,few,many){const m=Math.abs(n)%100,k=m%10;return m>=11&&m<=
  $('review-mode').onchange=async()=>{state.reviewMode=$('review-mode').value;await saveLocal();saveProfile();beginNew();};
 $('load-demo').onclick=async()=>{state.words=toWords(DEMO);state.source='demo';state.sheet='';state.progress={};state.history=[];state.legacy=recoverLegacyProgress({});await saveLocal();beginNew();};
 async function readPublicSheet(sheet,locateCell){const urls=[`https://docs.google.com/spreadsheets/d/${sheet.id}/export?format=csv&gid=${sheet.gid}`,`https://docs.google.com/spreadsheets/d/${sheet.id}/gviz/tq?tqx=out%3Acsv&gid=${sheet.gid}`];let last;
-  for(const url of urls){try{const r=await fetch(url,locateCell?{cache:'no-store'}:undefined);if(!r.ok)throw new Error(`HTTP ${r.status}`);const data=await r.text();if(/^\s*<!doctype html|^\s*<html/i.test(data))throw new Error('Google вернул страницу вместо CSV');return toWords(parseCSV(data,{keepEmptyRows:locateCell}),{includeSheetCell:locateCell});}catch(e){last=e;}}
+  for(const url of urls){try{const r=await fetch(url,locateCell?{cache:'no-store'}:undefined);if(!r.ok)throw new Error(`HTTP ${r.status}`);const data=await r.text();if(/^\s*<!doctype html|^\s*<html/i.test(data))throw new Error('Google вернул страницу вместо CSV');return toWords(parseCSV(data,{keepEmptyRows:true}),{includeSheetCell:locateCell});}catch(e){last=e;}}
   throw new Error(`Не удалось прочитать таблицу без авторизации: ${last?.message||'ошибка сети'}. Попробуй предоставить доступ по ссылке или подключить Google OAuth.`);
 }
 async function readPrivateSheet(sheet,locateCell){if(!state.googleToken)throw new Error('Сначала разреши доступ Google.');
@@ -464,6 +464,14 @@ async function refreshSheet(messageId='sheet-message'){if(!state.sheet){note(mes
   note(messageId,'Читаю Google Таблицу…');try{const {words}=await readSheetWords(parseSheetUrl(state.sheet));
     if(!words.length)throw new Error('В таблице не найдены слова с заполненными русским и испанским переводами.');
     const stable=validateSheet(words,state.words);
+    if(stable){
+      const removed=removedCards(words,state.words);
+      if(removed.length){
+        const preview=removed.slice(0,10).map(w=>w.es).join(', ')+(removed.length>10?'…':'');
+        if(!window.confirm('Из словаря исчезло карточек: '+removed.length+' ('+preview+'). История и сроки сохранятся. Применить обновление?'))
+          throw Error('Обновление отменено. Сохранён прежний словарь.');
+      }
+    }
     const retainedWords=retainWordIds(words,state.words);
     const prior=stable?state.words.map(w=>({...w,id:resolveId(w.id)})):state.words;
     if(stable){
