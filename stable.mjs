@@ -24,7 +24,12 @@ export function resolveId(id){
  if(!cache.has(id))cache.set(id,aliases.get(fingerprint(id))||id);
  return cache.get(id);
 }
-export const active=words=>words?.some(w=>originals.has(w.id));
+const permanent=id=>/^id:sp[a-f0-9]{16}([a-f0-9]{16})?$/.test(id);
+export const active=words=>words?.some(w=>permanent(w.id));
+export function removedCards(words,previous){
+ const ids=new Set(words.map(w=>w.id));
+ return previous.filter(w=>permanent(w.id)&&!ids.has(w.id));
+}
 export function validateSheet(words,previous=[]){
  if(!active(words)&&!active(previous)){
   if(previous.some(w=>originals.has(resolveId(w.id)))&&words.some(w=>w.id.startsWith('id:sp')))
@@ -32,10 +37,20 @@ export function validateSheet(words,previous=[]){
   return false;
  }
  const ids=new Set(words.map(w=>w.id));
- if(ids.size!==words.length||[...originals.keys()].some(id=>!ids.has(id)))
+ const bootstrap=!active(previous)&&previous.length>0;
+ if(!words.length||ids.size!==words.length||words.some(w=>!permanent(w.id))||
+    (bootstrap&&[...originals.keys()].some(id=>!ids.has(id))))
   throw Error('Неполный набор постоянных ID. Сохранён прежний словарь.');
- const initial=!active(previous);
+ const initial=bootstrap;
+ const wasActive=active(previous);
+ const existing=new Map(previous.map(w=>[w.id,w]));
+ const owners=new Map(previous.map(w=>[JSON.stringify([w.es,w.ru]),w.id]));
  for(const w of words){
+  const owner=owners.get(JSON.stringify([w.es,w.ru]));
+  if(wasActive&&owner&&owner!==w.id&&!existing.has(w.id))
+   throw Error('Изменён ID существующего слова '+w.es+'. Проверь столбец C.');
+  if(wasActive&&owner&&owner!==w.id&&existing.get(w.id)?.es!==w.es)
+   throw Error('Проверь сортировку всех трёх столбцов для '+w.es);
   const key='text:'+w.ru.trim().toLowerCase()+'|'+w.es.trim().toLowerCase();
   const target=resolveId(key);
   if((initial&&originals.has(w.id)&&originals.get(w.id)!==fingerprint(key))||
