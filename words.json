@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-14T21:53:42.584Z",
-  "count": 1429,
+  "updatedAt": "2026-12-15T15:53:38.346Z",
+  "count": 1430,
   "words": [
     {
       "ru": "к, в, на",
@@ -5720,6 +5720,10 @@
     {
       "ru": "зоопарк / зоологический",
       "es": "zoológico"
+    },
+    {
+      "ru": "ручка для письма (Арг)",
+      "es": "lapicera"
     }
   ]
 }
