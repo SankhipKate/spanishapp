@@ -30,14 +30,14 @@ export function removedCards(words,previous){
  const ids=new Set(words.map(w=>w.id));
  return previous.filter(w=>permanent(w.id)&&!ids.has(w.id));
 }
-export function validateSheet(words,previous=[]){
+export function validateSheet(words,previous=[],legacy=true){
  if(!active(words)&&!active(previous)){
-  if(previous.some(w=>originals.has(resolveId(w.id)))&&words.some(w=>w.id.startsWith('id:sp')))
+  if(legacy&&previous.some(w=>originals.has(resolveId(w.id)))&&words.some(w=>w.id.startsWith('id:sp')))
    throw Error('Проверь столбец ID. Сохранён прежний словарь.');
   return false;
  }
  const ids=new Set(words.map(w=>w.id));
- const bootstrap=!active(previous)&&previous.length>0;
+ const bootstrap=legacy&&!active(previous)&&previous.length>0;
  if(!words.length||ids.size!==words.length||words.some(w=>!permanent(w.id))||
     (bootstrap&&[...originals.keys()].some(id=>!ids.has(id))))
   throw Error('Неполный набор постоянных ID. Сохранён прежний словарь.');
@@ -52,7 +52,7 @@ export function validateSheet(words,previous=[]){
   if(wasActive&&owner&&owner!==w.id&&existing.get(w.id)?.es!==w.es)
    throw Error('Проверь сортировку всех трёх столбцов для '+w.es);
   const key='text:'+w.ru.trim().toLowerCase()+'|'+w.es.trim().toLowerCase();
-  const target=resolveId(key);
+  const target=legacy?resolveId(key):key;
   if((initial&&originals.has(w.id)&&originals.get(w.id)!==fingerprint(key))||
      (target!==key&&target!==w.id))
    throw Error('ID не соответствует слову '+w.es+'. Сохранён прежний словарь.');

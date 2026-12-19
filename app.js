@@ -1,4 +1,5 @@
-import {active,resolveId,validateSheet,migrate,removedCards} from './stable.mjs?v=2';
+import {usesLegacyMap,checkedSheet,writeProfile,restoreProfile} from './sheet-profile.mjs?v=1';
+import {active,resolveId,validateSheet,migrate,removedCards} from './stable.mjs?v=3';
 import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,continueRetriesInMain,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=373';
 import {legacyWordTargetId,remapLegacyMasteredFlags} from './word-identity.mjs?v=1';
 import {readApiResponse,readAllRows} from './cloud-api.mjs?v=32';
@@ -8,7 +9,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.19';
+const APP_VERSION='0.36.20';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -92,7 +93,7 @@ async function restoreVerifiedCloud(){
   }catch(e){console.warn('Verified cloud cache unavailable',e);}
 }
 async function saveLocal(){
- const key=localKey(),snapshot={progress:state.progress,sheet:state.sheet,range:state.range,reviewMode:state.reviewMode,source:state.source,words:state.words,history:state.history,legacy:state.legacy,flags:state.flags,wordAdditions:state.wordAdditions};
+ const key=localKey(),snapshot={chosenSheet:state.chosenSheet,progress:state.progress,sheet:state.sheet,range:state.range,reviewMode:state.reviewMode,source:state.source,words:state.words,history:state.history,legacy:state.legacy,flags:state.flags,wordAdditions:state.wordAdditions};
  try{await setLocalRecord(key,snapshot);localStorage.removeItem(key);}
  catch(e){
   console.warn('Local database save failed',e);
@@ -107,7 +108,14 @@ async function loadLocal(){
  if(!s){try{s=JSON.parse(localStorage.getItem(key)||'{}');}catch{s={};}
   if(s&&Object.keys(s).length)try{await setLocalRecord(key,s);localStorage.removeItem(key);}catch(e){console.warn('Local data migration to IndexedDB failed',e);}
  }
-  s=s||{};state.progress=s.progress||{};state.sheet=s.sheet||cfg.defaultSheetUrl||'';state.range=s.range||'';state.reviewMode=s.reviewMode||'practice';state.source=s.source||'';state.words=s.words||[];state.history=Array.isArray(s.history)?s.history:[];state.flags=mergeFlagMaps(state.flags,s.flags);state.wordAdditions=mergeWordAdditionMaps(state.wordAdditions,s.wordAdditions);state.wordAdditionSyncError=false;
+  s=s||{};
+  // Ignore unattended downloads of the former default on unused installations.
+  if(usesLegacyMap(s.sheet)&&!s.chosenSheet&&!s.history?.length&&
+     !Object.keys(s.progress||{}).length&&!Object.keys(s.flags||{}).length){
+    s={...s,sheet:'',range:'',source:'',words:[]};
+  }
+  state.chosenSheet=!!s.chosenSheet;
+  state.progress=s.progress||{};state.sheet=s.sheet||'';state.range=s.range||'';state.reviewMode=s.reviewMode||'practice';state.source=s.source||'';state.words=s.words||[];state.history=Array.isArray(s.history)?s.history:[];state.flags=mergeFlagMaps({},s.flags);state.wordAdditions=mergeWordAdditionMaps({},s.wordAdditions);state.wordAdditionSyncError=false;
   // One-time migration from the existing per-word progress (without changing it).
   state.legacy=s.legacy||recoverLegacyProgress(state.progress,state.history);
   if(!s.legacy)await saveLocal();
@@ -234,9 +242,9 @@ function renderStudy(){
  const trainingWords=state.studyMode==='repeat'?pool.filter(w=>flagActive(w.id,'repeat')):state.studyMode==='post'?postWords:pool;
  const active=trainingWords.length>0;
  if(!active){
-   const title=state.studyMode==='repeat'?'Список «Особенные слова» пуст':state.studyMode==='post'?'Нет слов для Постпрактики':state.words.length?'На сегодня всё':'Подключи словарь';
+   const title=!state.words.length?'Подключи словарь':state.studyMode==='repeat'?'Список «Особенные слова» пуст':state.studyMode==='post'?'Нет слов для Постпрактики':state.words.length?'На сегодня всё':'Подключи словарь';
    $('study-empty').querySelector('h2').textContent=title;
-   $('study-empty').querySelector('p').textContent=state.studyMode==='repeat'?'Добавь слова через ↻ на карточке или в словаре.':state.studyMode==='post'?'Для Постпрактики нужны слова с оценками «Сомневаюсь» или «Не знаю».':'Словарь можно обновить в настройках.';
+   $('study-empty').querySelector('p').textContent=!state.words.length?'Добавь ссылку на свою Google Таблицу в настройках.':state.studyMode==='repeat'?'Добавь слова через ↻ на карточке или в словаре.':state.studyMode==='post'?'Для Постпрактики нужны слова с оценками «Сомневаюсь» или «Не знаю».':'Словарь можно обновить в настройках.';
  }
  $('study-empty').classList.toggle('hidden',active);
  $('study-card').classList.toggle('hidden',!active);
@@ -434,36 +442,44 @@ function renderHistory(){
  });
 }
 function plural(n,one,few,many){const m=Math.abs(n)%100,k=m%10;return m>=11&&m<=14?many:k===1?one:k>=2&&k<=4?few:many;}
- $('review-mode').onchange=async()=>{state.reviewMode=$('review-mode').value;await saveLocal();saveProfile();beginNew();};
+ $('review-mode').onchange=async()=>{state.reviewMode=$('review-mode').value;await saveLocal();beginNew();};
 $('load-demo').onclick=async()=>{state.words=toWords(DEMO);state.source='demo';state.sheet='';state.progress={};state.history=[];state.legacy=recoverLegacyProgress({});await saveLocal();beginNew();};
 async function readPublicSheet(sheet,locateCell){const urls=[`https://docs.google.com/spreadsheets/d/${sheet.id}/export?format=csv&gid=${sheet.gid}`,`https://docs.google.com/spreadsheets/d/${sheet.id}/gviz/tq?tqx=out%3Acsv&gid=${sheet.gid}`];let last;
   for(const url of urls){try{const r=await fetch(url,locateCell?{cache:'no-store'}:undefined);if(!r.ok)throw new Error(`HTTP ${r.status}`);const data=await r.text();if(/^\s*<!doctype html|^\s*<html/i.test(data))throw new Error('Google вернул страницу вместо CSV');return toWords(parseCSV(data,{keepEmptyRows:true}),{includeSheetCell:locateCell});}catch(e){last=e;}}
   throw new Error(`Не удалось прочитать таблицу без авторизации: ${last?.message||'ошибка сети'}. Попробуй предоставить доступ по ссылке или подключить Google OAuth.`);
 }
-async function readPrivateSheet(sheet,locateCell){if(!state.googleToken)throw new Error('Сначала разреши доступ Google.');
+async function readPrivateSheet(sheet,locateCell,sheetRange){if(!state.googleToken)throw new Error('Сначала разреши доступ Google.');
   const base=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheet.id)}`;
   const headers={Authorization:`Bearer ${state.googleToken}`};
   const meta=await fetch(`${base}?fields=sheets.properties`,{headers});if(!meta.ok)throw new Error(`Google Sheets API: ${meta.status}`);
   const data=await meta.json(),pages=data.sheets.map(s=>s.properties);
-  const page=(state.range?pages.find(p=>p.title===state.range):pages.find(p=>String(p.sheetId)===sheet.gid))||pages[0];
+  const page=(sheetRange?pages.find(p=>p.title===sheetRange):pages.find(p=>String(p.sheetId)===sheet.gid))||pages[0];
   if(!page)throw new Error('В таблице нет листов.');
   const range=`'${page.title.replace(/'/g,"''")}'!A:ZZ`;
   const r=await fetch(`${base}/values/${encodeURIComponent(range)}`,{headers});if(!r.ok)throw new Error(`Нет доступа к данным листа: HTTP ${r.status}`);
   const words=toWords((await r.json()).values||[],{includeSheetCell:locateCell});
   return {words,gid:String(page.sheetId)};
 }
-async function readSheetWords(sheet,{locateCell=false}={}){
+async function readSheetWords(sheet,{locateCell=false,sheetRange=state.range}={}){
   try{
     return {words:await readPublicSheet(sheet,locateCell),gid:sheet.gid};
   }catch(error){
-    if(state.googleToken)return readPrivateSheet(sheet,locateCell);
+    if(state.googleToken)return readPrivateSheet(sheet,locateCell,sheetRange);
     throw error;
   }
 }
-async function refreshSheet(messageId='sheet-message'){if(!state.sheet){note(messageId,'Сначала добавь ссылку на таблицу.');return;}
-  note(messageId,'Читаю Google Таблицу…');try{const {words}=await readSheetWords(parseSheetUrl(state.sheet));
+let readingSheet=false;
+async function refreshSheet(messageId='sheet-message',sheet=state.sheet,range=state.range,manual=false){
+  if(readingSheet)return;
+  if(!sheet){note(messageId,'Сначала добавь ссылку на таблицу.');return;}
+  note(messageId,'Читаю Google Таблицу…');readingSheet=true;
+  const owner=localKey();
+  try{
+    const {words}=await readSheetWords(checkedSheet(sheet),{sheetRange:range});
+    if(owner!==localKey())return;
+    const legacy=usesLegacyMap(sheet);
     if(!words.length)throw new Error('В таблице не найдены слова с заполненными русским и испанским переводами.');
-    const stable=validateSheet(words,state.words);
+    const stable=validateSheet(words,state.words,legacy);
     if(stable){
       const removed=removedCards(words,state.words);
       if(removed.length){
@@ -473,10 +489,10 @@ async function refreshSheet(messageId='sheet-message'){if(!state.sheet){note(mes
       }
     }
     const retainedWords=retainWordIds(words,state.words);
-    const prior=stable?state.words.map(w=>({...w,id:resolveId(w.id)})):state.words;
+    const prior=stable&&legacy?state.words.map(w=>({...w,id:resolveId(w.id)})):state.words;
     if(stable){
       if(cloudLoading)throw Error("Дождись завершения синхронизации и повтори обновление.");
-      if(!active(state.words)){
+      if(legacy&&!active(state.words)){
         const backupKey=localKey()+':before-stable-v1';
         if(!await getLocalRecord(backupKey)){
           await setLocalRecord(backupKey,{words:state.words,progress:state.progress,history:state.history,
@@ -485,18 +501,32 @@ async function refreshSheet(messageId='sheet-message'){if(!state.sheet){note(mes
         }
       }
       if(cloudLoading)throw Error("Синхронизация началась. Повтори обновление позже.");
-      Object.assign(state,migrate(state));
+      if(owner!==localKey())return;
+    }
+    const migration=stable&&legacy?migrate(state):null;
+    if(manual&&state.user){
+      try{await writeProfile(api,state.user.id,sheet,range);}
+      catch(e){throw Error('Ссылка не сохранена в облаке. Повтори подключение. '+e.message);}
+    }
+    if(owner!==localKey())return;
+    if(migration)Object.assign(state,migration);
+    if(stable){
       state.lastAnswer=null;state.correction=null;state.displayedId=null;
     }
     const addedIds=state.source==='sheet'&&state.words.length?newlySeenWordIds(prior,retainedWords,state.wordAdditions):[];
     const addedOn=localDayKey(Date.now());
     if(addedIds.length)state.wordAdditions=mergeWordAdditionMaps(state.wordAdditions,{[addedOn]:addedIds});
+    state.sheet=sheet;state.range=range;state.chosenSheet=true;
     state.words=retainedWords;await migrateLocalWordState();state.source='sheet';state.session=null;await saveLocal();
     if(state.user&&addedIds.length)try{await syncVocabularyAdditions(addedIds.map(wordId=>({wordId,addedOn})));state.wordAdditionSyncError=false;}catch(error){state.wordAdditionSyncError=true;console.warn('Vocabulary additions sync failed:',error);}
-    await saveProfile();if(state.user)await loadCloud();
+    if(owner!==localKey())return;
+    renderSettings();
+    if(state.user&&(manual||messageId==='history-refresh-message'))await loadCloud();
     note(messageId,`Загружено ${words.length} слов. Прогресс сохранён.`);renderStudy();
-  }catch(e){note(messageId,e.message);}}
-$('save-sheet').onclick=async()=>{state.sheet=$('sheet-url').value.trim();state.range=$('sheet-range').value.trim();await saveLocal();await refreshSheet();};
+  }catch(e){if(owner===localKey()){renderSettings();note(messageId,e.message);}}
+  finally{readingSheet=false;}
+}
+$('save-sheet').onclick=()=>refreshSheet('sheet-message',$('sheet-url').value.trim(),$('sheet-range').value.trim(),true);
  $('history-refresh').onclick=async()=>{await refreshSheet('history-refresh-message');renderHistory();};
 
 function authorizeGoogle(){if(!cfg.googleOAuthClientId){note('sheet-message','В config.js нужен googleOAuthClientId.');return;}
@@ -515,8 +545,21 @@ async function api(path,options={}) {
   });
   return readApiResponse(response);
 }
+async function verifyOldSheet(sheet,range){
+  const {words}=await readSheetWords(checkedSheet(sheet),{sheetRange:range});
+  const cachedIds=new Set(state.words.map(word=>word.id));
+  if(!words.some(word=>cachedIds.has(word.id)))
+    throw Error('Сверь ссылку с сохранённым словарём и подключи таблицу в настройках.');
+  validateSheet(words,state.words,usesLegacyMap(sheet));
+}
 async function receiveSession(session){
   const oldUser=state.user?.id;
+  // Discard the entire document on logout, including any pending cloud callbacks.
+  if(oldUser&&oldUser!==session?.user?.id){
+    clearTimeout(refreshTimer);clearTimeout(cloudRetryTimer);
+    localStorage.removeItem(KEY+':auth');
+    location.reload();return;
+  }
   state.supabaseSession=session;state.accessToken=session?.access_token||null;state.user=session?.user||null;
   if(session)localStorage.setItem(`${KEY}:auth`,JSON.stringify(session));else localStorage.removeItem(`${KEY}:auth`);
   $('account-status').textContent=state.user?.email||'Гостевой режим';
@@ -525,12 +568,13 @@ async function receiveSession(session){
   clearTimeout(refreshTimer);
   if(session?.expires_at)refreshTimer=setTimeout(()=>refreshSession(),Math.max(30000,session.expires_at*1000-Date.now()-60000));
   if(oldUser!==state.user?.id){
-    // Changing account must not replace an already loaded cloud snapshot with a tiny cache.
-    const current=state.progress,previousHistory=state.history,previousFlags=state.flags;
+    state.googleToken=null;state.postInitialIds=null;state.postShownIds=new Set();
     await loadLocal();await migrateLocalWordState();
     if(state.user){
-      if(oldUser===state.user.id){state.progress=mergeReviewMaps(current,state.progress);state.history=mergeHistoryEvents(previousHistory,state.history);state.flags=mergeFlagMaps(previousFlags,state.flags);}
       await restoreVerifiedCloud();await migrateLocalWordState();
+      try{
+        await restoreProfile(api,state,(sheet,range)=>refreshSheet('sheet-message',sheet,range),verifyOldSheet);
+      }catch(e){note('sheet-message','Настройки словаря не синхронизированы. '+e.message);}
       await saveLocal();
       await loadCloud();
     }
@@ -583,6 +627,7 @@ function eventUUID(x){
   return `${full.slice(0,8)}-${full.slice(8,12)}-4${full.slice(13,16)}-a${full.slice(17,20)}-${full.slice(20,32)}`;
 }
 async function migrateLocalWordState(){
+  if(!usesLegacyMap(state.sheet))return false;
   if(active(state.words)){
     Object.assign(state,migrate(state));
     return true;
@@ -619,7 +664,8 @@ async function loadCloud({throwOnError=false}={}){
     ]);
     const cloudEventIds=new Set((events||[]).map(event=>event.event_id));
     const stable=active(state.words);
-    const target=id=>stable?resolveId(id):id;
+    const legacy=usesLegacyMap(state.sheet);
+    const target=id=>stable&&legacy?resolveId(id):id;
     const localNewer={};
     for(const row of rows||[]){
       const id=target(row.word_id),local=state.progress[id];
@@ -636,7 +682,7 @@ async function loadCloud({throwOnError=false}={}){
     const seen=new Set(state.history.map(eventUUID));
     for(const e of events||[]){const entry={id:target(e.word_id),originalId:e.word_id,at:Date.parse(e.answered_at),rating:e.rating,extra:e.extra};if(Number.isFinite(entry.at)&&!seen.has(eventUUID(entry))){state.history.push(entry);seen.add(eventUUID(entry));}
       cloudEventIds.add(eventUUID(entry));}
-    try{const flagRows=await readAllRows(api,`/rest/v1/word_flags?user_id=eq.${uid}&select=word_id,flag,enabled,updated_at,ru,es&order=word_id.asc,flag.asc`);const remoteFlags={},legacyFlagUpdates=[];for(const r of flagRows||[]){const id=stable?target(r.word_id):r.flag==='mastered'?(legacyWordTargetId(r.word_id,state.words)||r.word_id):r.word_id,word=state.words.find(candidate=>candidate.id===id);remoteFlags[id]??={snapshot:word?{id,ru:word.ru,es:word.es,sheetRow:word.sheetRow}:{id,ru:r.ru,es:r.es}};if(!remoteFlags[id][r.flag]||Date.parse(r.updated_at)>remoteFlags[id][r.flag].at)remoteFlags[id][r.flag]={enabled:r.enabled,at:Date.parse(r.updated_at)||0};if(!stable&&id!==r.word_id)legacyFlagUpdates.push([id,r.flag]);}const flagUpdates=[...legacyFlagUpdates];for(const [id,tags] of Object.entries(state.flags))for(const tag of ['fix','repeat','mastered'])if(tags?.[tag]&&tags[tag].at>(remoteFlags[id]?.[tag]?.at||0))flagUpdates.push([id,tag]);state.flags=mergeFlagMaps(state.flags,remoteFlags);updateFlagCounts();if(state.session?.words?.some(id=>flagActive(id,'mastered'))){state.session=null;state.displayedId=null;}for(const [id,tag] of flagUpdates)await pushFlag(id,tag);}catch(e){console.warn('Word flags unavailable; run migration SQL',e);$('study-notice').textContent='Синхронизация отметок пока не настроена: требуется word-flags-migration.sql';$('study-notice').classList.remove('hidden');}
+    try{const flagRows=await readAllRows(api,`/rest/v1/word_flags?user_id=eq.${uid}&select=word_id,flag,enabled,updated_at,ru,es&order=word_id.asc,flag.asc`);const remoteFlags={},legacyFlagUpdates=[];for(const r of flagRows||[]){const id=stable?target(r.word_id):legacy&&r.flag==='mastered'?(legacyWordTargetId(r.word_id,state.words)||r.word_id):r.word_id,word=state.words.find(candidate=>candidate.id===id);remoteFlags[id]??={snapshot:word?{id,ru:word.ru,es:word.es,sheetRow:word.sheetRow}:{id,ru:r.ru,es:r.es}};if(!remoteFlags[id][r.flag]||Date.parse(r.updated_at)>remoteFlags[id][r.flag].at)remoteFlags[id][r.flag]={enabled:r.enabled,at:Date.parse(r.updated_at)||0};if(!stable&&id!==r.word_id)legacyFlagUpdates.push([id,r.flag]);}const flagUpdates=[...legacyFlagUpdates];for(const [id,tags] of Object.entries(state.flags))for(const tag of ['fix','repeat','mastered'])if(tags?.[tag]&&tags[tag].at>(remoteFlags[id]?.[tag]?.at||0))flagUpdates.push([id,tag]);state.flags=mergeFlagMaps(state.flags,remoteFlags);updateFlagCounts();if(state.session?.words?.some(id=>flagActive(id,'mastered'))){state.session=null;state.displayedId=null;}for(const [id,tag] of flagUpdates)await pushFlag(id,tag);}catch(e){console.warn('Word flags unavailable; run migration SQL',e);$('study-notice').textContent='Синхронизация отметок пока не настроена: требуется word-flags-migration.sql';$('study-notice').classList.remove('hidden');}
     try{
       const additionRows=await readAllRows(api,`/rest/v1/vocabulary_additions?user_id=eq.${uid}&select=word_id,added_on&order=added_on.asc,word_id.asc`);
       const remoteAdditions=vocabularyAdditionsFromRows(additionRows.map(r=>({...r,word_id:target(r.word_id)})));
@@ -678,7 +724,7 @@ async function syncEntries(progress,events){
     if(batch.length)await api('/rest/v1/review_history?on_conflict=user_id,event_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify(batch)});
   }
 }
-async function saveProfile(){} // Google Sheet remains configured locally per device.
+
 async function syncProgress(id){
   if(!state.user)return;
   try{await syncEntries(state.progress[id]?{[id]:state.progress[id]}:{},state.history.slice(-1));await saveVerifiedCloud();}
@@ -690,12 +736,18 @@ async function syncAll(){
   try{await loadCloud({throwOnError:true});await syncFlags();await saveVerifiedCloud();note('import-message','Прогресс и история синхронизированы с облаком.');}
   catch(e){note('import-message',`Локальный импорт сохранён, ошибка синхронизации: ${e.message}`);}
 }
-async function init(){await loadLocal();await migrateLocalWordState();renderSettings();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
+async function init(){
+  document.body.inert=true;
+  try{
+    if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
 
-  if(hasBackend)await restoreAuth();
-  updateFlagCounts();
-  if(state.sheet&&state.source!=='sheet')await refreshSheet();
-  if(state.studyMode==='repeat')renderStudy();
-  else setStudyMode('repeat');
+    if(hasBackend)await restoreAuth();
+    if(!state.user){
+      await loadLocal();await migrateLocalWordState();renderSettings();
+    }
+    updateFlagCounts();
+    if(state.studyMode==='repeat')renderStudy();
+    else setStudyMode('repeat');
+  }finally{document.body.inert=false;}
 }
 init();

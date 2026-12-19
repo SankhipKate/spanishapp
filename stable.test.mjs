@@ -76,7 +76,7 @@ if(dir)test('phone snapshot: every schedule, history event and flag survives rep
  const state={...structuredClone(result),words,user:{id:'test'}};
  const calls=[];
  const noop=()=>{};
- const deps={state,active,resolveId,eventUUID:uuid,missingCloudEvents,api:noop,syncVocabularyAdditions:noop,
+ const deps={usesLegacyMap:()=>true,state,active,resolveId,eventUUID:uuid,missingCloudEvents,api:noop,syncVocabularyAdditions:noop,
   readAllRows:async(_,url)=>rowsByTable[url.split('/')[3].split('?')[0]],
   saveVerifiedCloud:noop,saveLocal:noop,renderStudy:noop,renderHistory:noop,updateFlagCounts:noop,
   pushFlag:()=>calls.push('flag'),syncEntries:(p,h)=>calls.push(Object.keys(p).length,h.length),
