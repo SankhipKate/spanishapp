@@ -9,7 +9,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.22';
+const APP_VERSION='0.36.23';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -311,7 +311,19 @@ function chooseVoice(list){
   return list.find(v=>voiceId(v)===preferredVoice)||
     list.find(v=>locale(v)==='es-ar')||list[0];
 }
+function renderVoiceDiagnostics(){
+  let voices=[];
+  try{voices=synth?.getVoices()||[];}catch{}
+  $('voice-diagnostics-count').textContent=
+    'Всего голосов: '+voices.length+
+    '. Испанских: '+spanishVoices().length;
+  $('voice-diagnostics-list').textContent=voices.map(
+    (v,i)=>(i+1)+'. '+v.name+' · '+v.lang
+  ).join('\n');
+}
+$('voice-refresh').onclick=()=>refreshVoices();
 function refreshVoices(){
+  renderVoiceDiagnostics();
   const menu=$('spanish-voice'), list=spanishVoices(), voice=chooseVoice(list);
   menu.replaceChildren(new Option('Автоматически (приоритет Аргентины)',''));
   for(const v of list)menu.add(new Option(v.name+' · '+v.lang,voiceId(v)));
