@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {parseCSV,toWords,recordRating,createSession,nextInSession,rateInSession,continueRetriesInMain,parseSheetUrl,dueCounts,learnedWordCount,nextModeAfterTraining,compareLetters,retainWordIds} from './engine.mjs';
+import {parseCSV,toWords,recordRating,createSession,nextInSession,rateInSession,continueRetriesInMain,continueRetriesInPost,parseSheetUrl,dueCounts,learnedWordCount,nextModeAfterTraining,compareLetters,retainWordIds} from './engine.mjs';
 test('quoted commas and line breaks in CSV',()=>{const rows=parseCSV('Русский,Испанский\n"красивый, милый","lindo, bonito"\n"строка\n2",casa');assert.equal(rows[1][0],'красивый, милый');assert.equal(rows[2][0],'строка\n2');});
 test('header mapping and persistent IDs',()=>{const words=toWords([['ES','ID','RU'],['casa','one','дом']]);assert.deepEqual(words,[{id:'id:one',ru:'дом',es:'casa',sheetRow:2}]);});
 test('mastered marks count as learned without creating review progress',()=>{
@@ -225,4 +225,63 @@ test('only the substituted letter is marked in chocolate',()=>{
 test('diacritics alone do not mark spelling errors',()=>{
  const comparison=compareLetters('detras','detrás');
  assert.equal(comparison.answer.filter(x=>x.error).length,0);
+});
+
+test('Main continues a two-card gap with three distinct Postpractice cards',()=>{
+ const pool=Array.from('ABCDEF',id=>({id}));
+ const progress=Object.fromEntries(['D','E','F'].map(id=>[id,{due:1e10,lastRating:'hard'}]));
+ const main=createSession(pool,progress,1000,false,()=>.999);
+ for(const id of 'ABC'){
+   assert.equal(nextInSession(main,true),id);
+   rateInSession(main,id==='A'?'again':'easy');
+ }
+ progress.A={due:1000,lastRating:'again'};
+ assert.equal(nextInSession(main,true),null);
+ assert.equal(main.transitionToPost,true);
+ const post=continueRetriesInPost(main,pool,progress,1000,()=>.999);
+ assert.deepEqual(post.words,['A','D','E','F']);
+ for(const id of 'DEF'){
+   assert.equal(nextInSession(post),id);
+   assert.equal(rateInSession(post,'easy').filler,false);
+ }
+ assert.equal(nextInSession(post),'A');
+ assert.deepEqual(main.retry[0].seen,['B','C']);
+});
+
+test('a Special miss without a saved rating survives Main and Postpractice',()=>{
+ const pool=Array.from('ABCDEF',id=>({id}));
+ const special=createSession(pool.slice(0,1),{},1000,false,Math.random,{mode:'repeat'});
+ nextInSession(special);rateInSession(special,'again');
+ const progress=Object.fromEntries(pool.map(w=>[w.id,{due:1e10,lastRating:'easy'}]));
+ const main=continueRetriesInMain(special,pool,progress,1000);
+ assert.equal(nextInSession(main,true),null);
+ const post=continueRetriesInPost(main,pool,progress,1000);
+ const seen=new Set();
+ for(let i=0;i<5;i++){
+   seen.add(nextInSession(post));assert.equal(rateInSession(post,'easy').filler,true);
+ }
+ assert.equal(seen.size,5);assert.equal(seen.has('A'),false);
+ assert.equal(nextInSession(post),'A');
+});
+
+test('stop setting keeps Main fillers and tiny dictionaries stop safely',()=>{
+ const pool=Array.from('AB',id=>({id}));
+ const main=createSession(pool.slice(0,1),{},1000,false,Math.random,{poolWords:pool});
+ nextInSession(main);rateInSession(main,'again');
+ assert.equal(nextInSession(main,false),'B');rateInSession(main,'easy');
+ assert.equal(nextInSession(main,true),null);
+ const post=continueRetriesInPost(main,pool,{},1000);
+ assert.equal(nextInSession(post),null);
+ assert.equal(post.blocked,true);
+});
+
+test('multiple pending misses keep separate gaps on transition',()=>{
+ const pool=Array.from('ABCDEFG',id=>({id}));
+ const main=createSession(pool.slice(0,2),{},1000,false,()=>.999);
+ for(const id of 'AB'){assert.equal(nextInSession(main,true),id);rateInSession(main,'again');}
+ assert.equal(nextInSession(main,true),null);
+ const post=continueRetriesInPost(main,pool,{},1000,()=>.999);
+ for(let i=0;i<4;i++){nextInSession(post);rateInSession(post,'easy');}
+ assert.equal(nextInSession(post),'A');rateInSession(post,'easy');
+ assert.equal(nextInSession(post),'B');
 });

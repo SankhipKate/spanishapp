@@ -1,4 +1,4 @@
-import {parseSheetUrl} from './engine.mjs?v=373';
+import {parseSheetUrl} from './engine.mjs?v=374';
 import {fingerprint} from './stable.mjs?v=3';
 
 export function usesLegacyMap(url){

@@ -1,6 +1,6 @@
-import {usesLegacyMap,checkedSheet,writeProfile,restoreProfile} from './sheet-profile.mjs?v=1';
+import {usesLegacyMap,checkedSheet,writeProfile,restoreProfile} from './sheet-profile.mjs?v=2';
 import {active,resolveId,validateSheet,migrate,removedCards} from './stable.mjs?v=3';
-import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,continueRetriesInMain,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=373';
+import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,continueRetriesInMain,continueRetriesInPost,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=374';
 import {legacyWordTargetId,remapLegacyMasteredFlags} from './word-identity.mjs?v=1';
 import {readApiResponse,readAllRows} from './cloud-api.mjs?v=32';
 import {mergeReviewMaps,mergeHistoryEvents as mergeHistoryEventsCore} from './sync-merge.mjs?v=32';
@@ -9,7 +9,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.25';
+const APP_VERSION='0.36.26';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -180,7 +180,14 @@ function renderWords(){const q=searchKey($('word-search').value.trim());const li
  if(state.wordFilter==='fix')filtered.sort((a,b)=>spanishOrder.compare(a.es,b.es));
  $('words-empty').classList.toggle('hidden',!!filtered.length);const body=$('words-table');body.replaceChildren();
  for(const w of filtered.slice(0,1000)){
-  const tr=document.createElement('tr');for(const val of [w.ru,w.es]){const td=document.createElement('td');td.textContent=val;tr.append(td);}
+  const tr=document.createElement('tr');
+  const ru=tr.insertCell(),es=tr.insertCell();
+  ru.textContent=w.ru;
+  const play=document.createElement('button');
+  play.type='button';play.className='word-audio';play.textContent=w.es;
+  play.setAttribute('aria-label','Озвучить слово '+w.es);
+  play.onclick=()=>speakSpanish(w.es);
+  es.append(play);
   const actions=document.createElement('td');actions.className='word-actions';actions.append(flagButton(w,'fix','Fix me'),flagButton(w,'repeat','Повторить'),flagButton(w,'mastered','Знаю окончательно'));
   if(state.wordFilter==='fix'){const link=sheetEditLink(w);if(link)actions.append(link);}
   tr.append(actions);body.append(tr);
@@ -251,7 +258,7 @@ function renderStudy(){
  const pool=state.words.filter(w=>!flagActive(w.id,'mastered'));
  const postWords=pool.filter(w=>['hard','again'].includes(state.progress[w.id]?.lastRating));
  const trainingWords=state.studyMode==='repeat'?pool.filter(w=>flagActive(w.id,'repeat')):state.studyMode==='post'?postWords:pool;
- const active=trainingWords.length>0;
+ const active=trainingWords.length>0||!!(state.studyMode==='post'&&state.session?.retry.length);
  if(!active){
    const title=!state.words.length?'Подключи словарь':state.studyMode==='repeat'?'Список «Особенные слова» пуст':state.studyMode==='post'?'Нет слов для Постпрактики':state.words.length?'На сегодня всё':'Подключи словарь';
    $('study-empty').querySelector('h2').textContent=title;
@@ -262,12 +269,17 @@ function renderStudy(){
  if(!active){$('repeat-finished').classList.add('hidden');return;}
  if(!state.session||!Array.isArray(state.session.queue)){
    state.session=createSession(trainingWords,state.studyMode==='repeat'?{}:state.progress,Date.now(),false,Math.random,{mode:state.studyMode,poolWords:pool});
-    if(state.studyMode==='post'){state.postInitialIds=new Set(trainingWords.map(w=>w.id));state.postShownIds=new Set();renderStats();}
    if(state.studyMode==='repeat'){
      state.session.hardPool=pool.filter(w=>state.progress[w.id]?.lastRating==='hard').map(w=>w.id);
    }
  }
- const id=nextInSession(state.session);
+ if(state.studyMode==='post'&&!state.postInitialIds){
+   state.postInitialIds=new Set(state.session.words);state.postShownIds=new Set();renderStats();
+ }
+ const id=nextInSession(state.session,state.reviewMode==='practice');
+ if(!id&&state.session.transitionToPost){
+   setStudyMode('post',continueRetriesInPost(state.session,pool,state.progress));return;
+ }
  if(!id){
    if(state.studyMode==='repeat'&&state.session.transitionToMain){
      setStudyMode('normal',continueRetriesInMain(state.session,pool,state.progress,Date.now(),Math.random));return;
@@ -421,12 +433,15 @@ $('rate-again').onclick=()=>rate('again');$('rate-hard').onclick=()=>rate('hard'
 function renderDateRows(id,rows,createRow,emptyMessage){
  const root=$(id);
  const button=$(`${id}-toggle`);
- const hasMore=rows.length>3;
- const expanded=hasMore&&button.getAttribute('aria-expanded')==='true';
- button.classList.toggle('hidden',!hasMore);
- button.setAttribute('aria-expanded',String(expanded));
- button.textContent=expanded?'Свернуть':'Развернуть';
- root.replaceChildren(...(expanded?rows:rows.slice(0,3)).map(createRow));
+ const collapse=$(`${id}-collapse`);
+ const count=Math.min(rows.length,Number(button.dataset.limit||3));
+ const more=Math.min(10,rows.length-count);
+ button.dataset.limit=String(Math.max(3,count));
+ button.classList.toggle('hidden',!more);
+ collapse.classList.toggle('hidden',count<=3);
+ button.setAttribute('aria-expanded',String(count>3));
+ button.textContent='Показать ещё '+more;
+ root.replaceChildren(...rows.slice(0,count).map(createRow));
  if(!rows.length){
    const label=document.createElement('p');label.className='muted';label.textContent=emptyMessage;
    root.append(label);
@@ -435,7 +450,11 @@ function renderDateRows(id,rows,createRow,emptyMessage){
 for(const id of ['history-list','schedule-list']){
  const button=$(`${id}-toggle`);
  button.onclick=()=>{
-   button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true'));
+   button.dataset.limit=String(Number(button.dataset.limit||3)+10);
+   renderHistory();
+ };
+ $(`${id}-collapse`).onclick=()=>{
+   button.dataset.limit='3';
    renderHistory();
  };
 }
