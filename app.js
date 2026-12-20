@@ -9,7 +9,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.24';
+const APP_VERSION='0.36.25';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -830,8 +830,11 @@ async function syncAll(){
 }
 async function init(){
   const shell=document.querySelector('.shell');
-  shell.inert=true;
-  const showApp=()=>{ $('startup').hidden=true;shell.inert=false; };
+  const showApp=()=>{
+    $('startup').hidden=true;
+    shell.classList.remove('starting');
+    shell.querySelector('.tabs').inert=false;
+  };
   try{
     if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
 
