@@ -180,7 +180,7 @@ export function copySession(s){
   return {...s,queue:[...s.queue],retry:s.retry.map(x=>({...x,seen:[...x.seen]})),
     done:new Set(s.done),shown:new Set(s.shown),sessionRatings:new Map(s.sessionRatings)};
 }
-export function nextInSession(s){
+export function nextInSession(s,autoPost=false){
   if(s.current)return s.current;
   s.extra=false;s.filler=false;
   const pending=s.retry[0];
@@ -201,6 +201,10 @@ export function nextInSession(s){
     // Special words may not have enough remaining cards to finish the five-card gap.
     // Let the app continue the pending retries in Main instead of recycling Specials.
     s.transitionToMain=true;
+    return null;
+  }
+  if(pending&&s.mode==='normal'&&autoPost){
+    s.transitionToPost=true;
     return null;
   }
   if(pending){
@@ -254,6 +258,18 @@ export function learnedWordCount(words,progress={},flags={}){
 
 export function continueRetriesInMain(previousSession,words,progress,now=Date.now(),random=Math.random){
  const session=createSession(words,progress,now,false,random,{mode:'normal',poolWords:words});
+ return carryRetries(previousSession,session);
+}
+
+export function continueRetriesInPost(previousSession,pool,progress,now=Date.now(),random=Math.random){
+ // A miss in Specials may have no persisted rating yet.
+ const pending=new Set(previousSession.retry.map(item=>item.id));
+ const words=pool.filter(w=>pending.has(w.id)||['hard','again'].includes(progress[w.id]?.lastRating));
+ const session=createSession(words,progress,now,false,random,{mode:'post',poolWords:pool});
+ return carryRetries(previousSession,session);
+}
+
+function carryRetries(previousSession,session){
  const retries=previousSession.retry.map(item=>({...item,seen:[...item.seen]}));
  const retryIds=new Set(retries.map(item=>item.id));
  session.queue=session.queue.filter(id=>!retryIds.has(id));
