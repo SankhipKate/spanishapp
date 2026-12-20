@@ -9,7 +9,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.23';
+const APP_VERSION='0.36.24';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -593,7 +593,7 @@ async function refreshSheet(messageId='sheet-message',sheet=state.sheet,range=st
     renderSettings();
     if(state.user&&(manual||messageId==='history-refresh-message'))await loadCloud();
     note(messageId,`Загружено ${words.length} слов. Прогресс сохранён.`);renderStudy();
-  }catch(e){if(owner===localKey()){renderSettings();note(messageId,e.message);}}
+  }catch(e){if(owner===localKey()){startupFailed("Не удалось загрузить словарь.");renderSettings();note(messageId,e.message);}}
   finally{readingSheet=false;}
 }
 $('save-sheet').onclick=()=>refreshSheet('sheet-message',$('sheet-url').value.trim(),$('sheet-range').value.trim(),true);
@@ -622,6 +622,13 @@ async function verifyOldSheet(sheet,range){
     throw Error('Сверь ссылку с сохранённым словарём и подключи таблицу в настройках.');
   validateSheet(words,state.words,usesLegacyMap(sheet));
 }
+let starting=true, startupError='', pendingLogin=null;
+function startupStage(text){
+  if(starting)$('startup-status').textContent=text;
+}
+function startupFailed(text){
+  if(starting&&!startupError)startupError=text;
+}
 async function receiveSession(session){
   const oldUser=state.user?.id;
   // Discard the entire document on logout, including any pending cloud callbacks.
@@ -639,13 +646,15 @@ async function receiveSession(session){
   if(session?.expires_at)refreshTimer=setTimeout(()=>refreshSession(),Math.max(30000,session.expires_at*1000-Date.now()-60000));
   if(oldUser!==state.user?.id){
     state.googleToken=null;state.postInitialIds=null;state.postShownIds=new Set();
+    startupStage("Загружаем словарь…");
     await loadLocal();await migrateLocalWordState();
     if(state.user){
       await restoreVerifiedCloud();await migrateLocalWordState();
       try{
         await restoreProfile(api,state,(sheet,range)=>refreshSheet('sheet-message',sheet,range),verifyOldSheet);
-      }catch(e){note('sheet-message','Настройки словаря не синхронизированы. '+e.message);}
+      }catch(e){startupFailed('Не удалось проверить настройки словаря.');note('sheet-message','Настройки словаря не синхронизированы. '+e.message);}
       await saveLocal();
+      startupStage("Синхронизируем прогресс…");
       await loadCloud();
     }
   }
@@ -654,25 +663,31 @@ async function receiveSession(session){
 async function refreshSession(){
   if(!state.supabaseSession?.refresh_token)return;
   try{const r=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:state.supabaseSession.refresh_token})});await receiveSession(r);}
-  catch(e){console.warn('Session refresh failed:',e);await receiveSession(null);}
+  catch(e){console.warn('Session refresh failed:',e);if(starting)startupFailed('Не удалось восстановить вход.');else await receiveSession(null);}
 }
 async function restoreAuth(){
   if(!hasBackend)return;
-  const hash=new URLSearchParams(location.hash.slice(1));
+  const hash=pendingLogin||new URLSearchParams(location.hash.slice(1));
   if(hash.has('access_token')){
     const token=hash.get('access_token');
+    pendingLogin=hash;
     history.replaceState({},'',location.pathname+location.search);
     try{
       const user=await api('/auth/v1/user',{headers:{Authorization:`Bearer ${token}`}});
+      pendingLogin=null;
       await receiveSession({access_token:token,refresh_token:hash.get('refresh_token'),expires_at:Math.floor(Date.now()/1000)+Number(hash.get('expires_in')||3600),user});
-    }catch(e){note('login-message',`Вход не завершён: ${e.message}`);}
+    }catch(e){startupFailed('Не удалось завершить вход.');note('login-message',`Вход не завершён: ${e.message}`);}
     return;
   }
   let previous=null;
   try{previous=JSON.parse(localStorage.getItem(`${KEY}:auth`)||'null');}catch{}
   if(previous?.refresh_token){state.supabaseSession=previous;state.accessToken=previous.access_token;
     if((previous.expires_at||0)*1000<Date.now()+60000)await refreshSession();
-    else{try{const user=await api('/auth/v1/user');await receiveSession({...previous,user});}catch{await refreshSession();}}
+    else{
+      let user;
+      try{user=await api('/auth/v1/user');}catch{await refreshSession();return;}
+      await receiveSession({...previous,user});
+    }
   }
 }
 $('account-button').onclick=()=>{note('login-message',hasBackend?'':'Синхронизация ещё не настроена.');$('login-dialog').showModal();};
@@ -728,9 +743,14 @@ async function loadCloud({throwOnError=false}={}){
   cloudLoading=true;
   try{
     const uid=encodeURIComponent(state.user.id);
-    const [rows,events]=await Promise.all([
+    // Independent reads. Keep optional failures isolated and merge in the original order.
+    const [rows,events,[flagRowsResult,additionRowsResult]]=await Promise.all([
       readAllRows(api,`/rest/v1/word_progress?user_id=eq.${uid}&select=word_id,state&order=word_id.asc`),
-      readAllRows(api,`/rest/v1/review_history?user_id=eq.${uid}&select=event_id,word_id,rating,answered_at,extra&order=answered_at.asc,event_id.asc`)
+      readAllRows(api,`/rest/v1/review_history?user_id=eq.${uid}&select=event_id,word_id,rating,answered_at,extra&order=answered_at.asc,event_id.asc`),
+      Promise.allSettled([
+        readAllRows(api,`/rest/v1/word_flags?user_id=eq.${uid}&select=word_id,flag,enabled,updated_at,ru,es&order=word_id.asc,flag.asc`),
+        readAllRows(api,`/rest/v1/vocabulary_additions?user_id=eq.${uid}&select=word_id,added_on&order=added_on.asc,word_id.asc`)
+      ])
     ]);
     const cloudEventIds=new Set((events||[]).map(event=>event.event_id));
     const stable=active(state.words);
@@ -752,9 +772,11 @@ async function loadCloud({throwOnError=false}={}){
     const seen=new Set(state.history.map(eventUUID));
     for(const e of events||[]){const entry={id:target(e.word_id),originalId:e.word_id,at:Date.parse(e.answered_at),rating:e.rating,extra:e.extra};if(Number.isFinite(entry.at)&&!seen.has(eventUUID(entry))){state.history.push(entry);seen.add(eventUUID(entry));}
       cloudEventIds.add(eventUUID(entry));}
-    try{const flagRows=await readAllRows(api,`/rest/v1/word_flags?user_id=eq.${uid}&select=word_id,flag,enabled,updated_at,ru,es&order=word_id.asc,flag.asc`);const remoteFlags={},legacyFlagUpdates=[];for(const r of flagRows||[]){const id=stable?target(r.word_id):legacy&&r.flag==='mastered'?(legacyWordTargetId(r.word_id,state.words)||r.word_id):r.word_id,word=state.words.find(candidate=>candidate.id===id);remoteFlags[id]??={snapshot:word?{id,ru:word.ru,es:word.es,sheetRow:word.sheetRow}:{id,ru:r.ru,es:r.es}};if(!remoteFlags[id][r.flag]||Date.parse(r.updated_at)>remoteFlags[id][r.flag].at)remoteFlags[id][r.flag]={enabled:r.enabled,at:Date.parse(r.updated_at)||0};if(!stable&&id!==r.word_id)legacyFlagUpdates.push([id,r.flag]);}const flagUpdates=[...legacyFlagUpdates];for(const [id,tags] of Object.entries(state.flags))for(const tag of ['fix','repeat','mastered'])if(tags?.[tag]&&tags[tag].at>(remoteFlags[id]?.[tag]?.at||0))flagUpdates.push([id,tag]);state.flags=mergeFlagMaps(state.flags,remoteFlags);updateFlagCounts();if(state.session?.words?.some(id=>flagActive(id,'mastered'))){state.session=null;state.displayedId=null;}for(const [id,tag] of flagUpdates)await pushFlag(id,tag);}catch(e){console.warn('Word flags unavailable; run migration SQL',e);$('study-notice').textContent='Синхронизация отметок пока не настроена: требуется word-flags-migration.sql';$('study-notice').classList.remove('hidden');}
+    try{if(flagRowsResult.status==="rejected")throw flagRowsResult.reason;
+      const flagRows=flagRowsResult.value;const remoteFlags={},legacyFlagUpdates=[];for(const r of flagRows||[]){const id=stable?target(r.word_id):legacy&&r.flag==='mastered'?(legacyWordTargetId(r.word_id,state.words)||r.word_id):r.word_id,word=state.words.find(candidate=>candidate.id===id);remoteFlags[id]??={snapshot:word?{id,ru:word.ru,es:word.es,sheetRow:word.sheetRow}:{id,ru:r.ru,es:r.es}};if(!remoteFlags[id][r.flag]||Date.parse(r.updated_at)>remoteFlags[id][r.flag].at)remoteFlags[id][r.flag]={enabled:r.enabled,at:Date.parse(r.updated_at)||0};if(!stable&&id!==r.word_id)legacyFlagUpdates.push([id,r.flag]);}const flagUpdates=[...legacyFlagUpdates];for(const [id,tags] of Object.entries(state.flags))for(const tag of ['fix','repeat','mastered'])if(tags?.[tag]&&tags[tag].at>(remoteFlags[id]?.[tag]?.at||0))flagUpdates.push([id,tag]);state.flags=mergeFlagMaps(state.flags,remoteFlags);updateFlagCounts();if(state.session?.words?.some(id=>flagActive(id,'mastered'))){state.session=null;state.displayedId=null;}for(const [id,tag] of flagUpdates)await pushFlag(id,tag);}catch(e){console.warn('Word flags unavailable; run migration SQL',e);$('study-notice').textContent='Синхронизация отметок пока не настроена: требуется word-flags-migration.sql';$('study-notice').classList.remove('hidden');}
     try{
-      const additionRows=await readAllRows(api,`/rest/v1/vocabulary_additions?user_id=eq.${uid}&select=word_id,added_on&order=added_on.asc,word_id.asc`);
+      if(additionRowsResult.status==="rejected")throw additionRowsResult.reason;
+      const additionRows=additionRowsResult.value;
       const remoteAdditions=vocabularyAdditionsFromRows(additionRows.map(r=>({...r,word_id:target(r.word_id)})));
       const mergedAdditions=mergeWordAdditionMaps(remoteAdditions,state.wordAdditions);
       const remoteKeys=new Set(vocabularyAdditionItems(remoteAdditions).map(item=>`${item.addedOn}|${item.wordId}`));
@@ -775,7 +797,7 @@ async function loadCloud({throwOnError=false}={}){
     needsCloudRepair=false;
     if(cloudRetryTimer!==null){clearTimeout(cloudRetryTimer);cloudRetryTimer=null;}
     if($('study-notice').textContent.includes('повторная отправка')||$('study-notice').textContent.startsWith('Облачная синхронизация недоступна'))$('study-notice').classList.add('hidden');
-  }catch(e){console.warn('Cloud load failed:',e);
+  }catch(e){startupFailed('Не удалось синхронизировать прогресс.');console.warn('Cloud load failed:',e);
     markCloudRepairNeeded(`Облачная синхронизация недоступна: ${e.message}. Локальные ответы сохранены; повторная отправка запланирована.`);
     if(throwOnError)throw e;
   }finally{cloudLoading=false;}
@@ -807,17 +829,50 @@ async function syncAll(){
   catch(e){note('import-message',`Локальный импорт сохранён, ошибка синхронизации: ${e.message}`);}
 }
 async function init(){
-  document.body.inert=true;
+  const shell=document.querySelector('.shell');
+  shell.inert=true;
+  const showApp=()=>{ $('startup').hidden=true;shell.inert=false; };
   try{
     if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
 
-    if(hasBackend)await restoreAuth();
+    if(hasBackend){
+      startupStage('Проверяем вход…');
+      await restoreAuth();
+      if(startupError&&!state.user)return;
+    }
     if(!state.user){
       await loadLocal();await migrateLocalWordState();renderSettings();
     }
     updateFlagCounts();
     if(state.studyMode==='repeat')renderStudy();
     else setStudyMode('repeat');
-  }finally{document.body.inert=false;}
+  }catch(error){
+    console.warn('Startup failed',error);
+    startupFailed('Не удалось открыть приложение.');
+  }finally{
+    starting=false;
+    if(!startupError)showApp();
+    else{
+      $('startup').classList.remove('busy');
+      $('startup-status').textContent=startupError;
+      $('startup-retry').hidden=false;
+      $('startup-retry').onclick=()=>{
+        if(!pendingLogin)return location.reload();
+        starting=true;
+        startupError='';
+        $('startup-retry').hidden=true;
+        $('startup-login').hidden=true;
+        $('startup').classList.add('busy');
+        init();
+      };
+      if(state.user&&state.words.length){
+        $('startup-local').hidden=false;
+        $('startup-local').onclick=showApp;
+      }else if(!state.user&&hasBackend){
+        $('startup-login').hidden=false;
+        $('startup-login').onclick=()=>$('login-dialog').showModal();
+      }
+    }
+  }
 }
 init();
