@@ -9,7 +9,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.21';
+const APP_VERSION='0.36.22';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -127,6 +127,17 @@ function focusAnswer(){
 }
 function showPage(page){for(const el of document.querySelectorAll('.page'))el.classList.toggle('active',el.id===`page-${page}`);for(const b of document.querySelectorAll('[data-page]'))b.classList.toggle('active',b.dataset.page===page);if(page==='study'){renderStudy();focusAnswer();}if(page==='words')renderWords();if(page==='settings')renderSettings();if(page==='history')renderHistory();}
 for(const b of document.querySelectorAll('[data-page]'))b.addEventListener('click',()=>showPage(b.dataset.page));
+$('copy-id-script').onclick=async()=>{
+  const field=$('id-script');
+  try{
+    await navigator.clipboard.writeText(field.value);
+    note('copy-id-status','Скрипт скопирован.');
+  }catch{
+    field.focus();
+    field.select();
+    note('copy-id-status','Код выделен. Выбери «Копировать» в меню устройства.');
+  }
+};
 $('go-settings').onclick=()=>showPage('settings');
 function renderSettings(){$('sheet-url').value=state.sheet;$('sheet-range').value=state.range;$('review-mode').value=state.reviewMode;$('google-sheet-auth').classList.toggle('hidden',!cfg.googleOAuthClientId);}
 function flagActive(id,flag){return !!state.flags[id]?.[flag]?.enabled;}
