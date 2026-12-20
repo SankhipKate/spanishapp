@@ -112,3 +112,7 @@
 .progress-dictionary-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .progress-dictionary-heading h2{font-size:23px;margin:0}
 .progress-dictionary-heading button{flex-shrink:0}
+#answer-word{display:block;width:100%;min-height:44px;border:0;padding:0;background:transparent;text-align:center;touch-action:manipulation}
+#answer-word:active{opacity:.7}
+#spanish-voice{width:100%;min-width:0;max-width:100%;padding:10px;border:1px solid #bed2c7;border-radius:10px;background:white;color:inherit}
+#voice-info{overflow-wrap:anywhere}
