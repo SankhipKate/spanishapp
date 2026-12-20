@@ -9,7 +9,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.20';
+const APP_VERSION='0.36.21';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -286,10 +286,57 @@ function renderLetterDiff(typed,expected){
  // Errors highlighted on the reference; accents are ignored by compareLetters.
  for(const part of diff.answer){const span=document.createElement('span');span.textContent=part.char;if(part.error)span.className='answer-error';ref.append(span);}
 }
-function playArgentina(text){if(!('speechSynthesis' in window))return;
- try{speechSynthesis.cancel();const utter=new SpeechSynthesisUtterance(text);utter.lang='es-AR';utter.rate=.88;const voices=speechSynthesis.getVoices();const voice=voices.find(v=>v.lang.toLowerCase()==='es-ar')||voices.find(v=>v.lang.toLowerCase().startsWith('es'));if(voice)utter.voice=voice;speechSynthesis.speak(utter);}catch(err){console.warn('Озвучка недоступна:',err);}}
+const synth=window.speechSynthesis;
+const voiceKey='spanishapp.voice.es';
+let preferredVoice='';
+try{preferredVoice=localStorage.getItem(voiceKey)||'';}catch{}
+const voiceId=v=>JSON.stringify([v.lang,v.name,v.voiceURI]);
+const locale=v=>v.lang.replaceAll('_','-').toLowerCase();
+function spanishVoices(){
+  try{return (synth?.getVoices()||[]).filter(v=>/^es(-|$)/.test(locale(v)));}
+  catch{return [];}
+}
+function chooseVoice(list){
+  return list.find(v=>voiceId(v)===preferredVoice)||
+    list.find(v=>locale(v)==='es-ar')||list[0];
+}
+function refreshVoices(){
+  const menu=$('spanish-voice'), list=spanishVoices(), voice=chooseVoice(list);
+  menu.replaceChildren(new Option('Автоматически (приоритет Аргентины)',''));
+  for(const v of list)menu.add(new Option(v.name+' · '+v.lang,voiceId(v)));
+  const missing=preferredVoice&&(!voice||voiceId(voice)!==preferredVoice);
+  if(missing)menu.add(new Option('Сохранённый голос недоступен',preferredVoice));
+  menu.value=preferredVoice;
+  menu.disabled=$('voice-test').disabled=!synth;
+  $('voice-info').textContent=!synth?'Озвучка недоступна в этом браузере.':
+    (missing?'Временно включён автоматический выбор. ':'')+
+    (voice?'Выбран голос '+voice.name+' ('+voice.lang+').':'Браузер выбирает голос по запросу es-AR.');
+}
+$('spanish-voice').onchange=e=>{
+  preferredVoice=e.target.value;
+  refreshVoices();
+  try{localStorage.setItem(voiceKey,preferredVoice);}
+  catch{$('voice-info').textContent+=' Выбор действует до перезагрузки страницы.';}
+};
+synth?.addEventListener?.('voiceschanged',refreshVoices);
+window.addEventListener('pageshow',refreshVoices);
+refreshVoices();
+function speakSpanish(text){
+  if(!synth||!text)return;
+  try{
+    synth.cancel();
+    const utter=new SpeechSynthesisUtterance(text);
+    const voice=chooseVoice(spanishVoices());
+    utter.lang=voice?.lang||'es-AR';
+    if(voice)utter.voice=voice;
+    utter.rate=.88;
+    synth.speak(utter);
+  }catch(err){console.warn('Озвучка недоступна',err);}
+}
+$('voice-test').onclick=()=>speakSpanish('Yo me llamo Juan. La calle es amarilla.');
+$('answer-word').onclick=()=>speakSpanish($('answer-word').textContent);
 $('reveal').onclick=()=>{const value=$('typed-answer').value.trim();const word=state.words.find(w=>w.id===state.session?.current);if(!word)return;
- $('answer-word').textContent=word.es;renderLetterDiff(value,word.es);$('typed-answer').readOnly=true;$('reveal').classList.add('hidden');$('revealed-area').classList.remove('hidden');playArgentina(word.es);
+ $('answer-word').textContent=word.es;renderLetterDiff(value,word.es);$('typed-answer').readOnly=true;$('reveal').classList.add('hidden');$('revealed-area').classList.remove('hidden');speakSpanish(word.es);
 };
 // Enter reveals the answer first; after reveal Enter means "Знаю".
 // Handle keyboard from the input and rating controls without double-triggering.
