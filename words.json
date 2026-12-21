@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-21T06:22:46.523Z",
-  "count": 1501,
+  "updatedAt": "2026-12-21T15:54:52.479Z",
+  "count": 1506,
   "words": [
     {
       "ru": "к, в, на",
@@ -6008,6 +6008,26 @@
     {
       "ru": "уверять, гарантировать / обеспечивать; страховать",
       "es": "asegurar"
+    },
+    {
+      "ru": "пятьдесят",
+      "es": "cincuenta"
+    },
+    {
+      "ru": "шестьдесят",
+      "es": "sesenta"
+    },
+    {
+      "ru": "семьдесят",
+      "es": "setenta"
+    },
+    {
+      "ru": "восемьдесят",
+      "es": "ochenta"
+    },
+    {
+      "ru": "девяносто",
+      "es": "noventa"
     }
   ]
 }
