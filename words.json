@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-23T02:55:25.889Z",
-  "count": 1542,
+  "updatedAt": "2026-12-23T09:27:08.783Z",
+  "count": 1543,
   "words": [
     {
       "ru": "к, в, на",
@@ -6172,6 +6172,10 @@
     {
       "ru": "худой, тонкий",
       "es": "delgado"
+    },
+    {
+      "ru": "арендовать, сдавать в аренду",
+      "es": "alquilar"
     }
   ]
 }
