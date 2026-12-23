@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-23T09:27:08.783Z",
-  "count": 1543,
+  "updatedAt": "2026-12-23T16:48:19.650Z",
+  "count": 1544,
   "words": [
     {
       "ru": "к, в, на",
@@ -6176,6 +6176,10 @@
     {
       "ru": "арендовать, сдавать в аренду",
       "es": "alquilar"
+    },
+    {
+      "ru": "проверять",
+      "es": "chequear"
     }
   ]
 }
