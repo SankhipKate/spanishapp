@@ -1,3 +1,4 @@
+import {planSheetAdditions} from './sheet-scan.mjs?v=1';
 import {trialWords} from './trial-vocabulary.mjs?v=1';
 import {usesLegacyMap,checkedSheet,writeProfile,restoreProfile} from './sheet-profile.mjs?v=2';
 import {active,resolveId,validateSheet,migrate,removedCards} from './stable.mjs?v=3';
@@ -10,7 +11,7 @@ import {missingCloudEvents} from './sync-outbox.mjs?v=32';
 import {getLocalRecord,setLocalRecord} from './local-store.mjs?v=1';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='0.36.27';
+const APP_VERSION='1.36.27';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -143,7 +144,7 @@ $('copy-id-script').onclick=async()=>{
   }
 };
 $('go-settings').onclick=()=>showPage('settings');
-function renderSettings(){renderTrialControls();$('sheet-url').value=state.sheet;$('sheet-range').value=state.range;$('review-mode').value=state.reviewMode;$('google-sheet-auth').classList.toggle('hidden',!cfg.googleOAuthClientId);}
+function renderSettings(){renderTrialControls();$('sheet-url').value=state.sheet;$('review-mode').value=state.reviewMode;$('google-sheet-auth').classList.toggle('hidden',!cfg.googleOAuthClientId);}
 function flagActive(id,flag){return !!state.flags[id]?.[flag]?.enabled;}
 function flagWord(id){return state.words.find(w=>w.id===id)||state.flags[id]?.snapshot||null;}
 function flagButton(word,flag,label){const button=document.createElement('button');button.type='button';button.className='flag-button'+(flagActive(word.id,flag)?' selected':'');button.textContent=flag==='fix'?'✎':flag==='repeat'?'↻':'✓';button.setAttribute('aria-label',`${flagActive(word.id,flag)?'Убрать из':'Добавить в'} ${label}: ${word.ru}`);button.title=label;button.setAttribute('aria-pressed',String(flagActive(word.id,flag)));button.onclick=()=>toggleFlag(word,flag);return button;}
@@ -576,27 +577,27 @@ async function exitTrial(){
 $('load-demo').onclick=enterTrial;
 $('trial-settings').onclick=()=>inTrial()?exitTrial():enterTrial();
 $('exit-trial').onclick=exitTrial;
-async function readPublicSheet(sheet,locateCell){const urls=[`https://docs.google.com/spreadsheets/d/${sheet.id}/export?format=csv&gid=${sheet.gid}`,`https://docs.google.com/spreadsheets/d/${sheet.id}/gviz/tq?tqx=out%3Acsv&gid=${sheet.gid}`];let last;
-  for(const url of urls){try{const r=await fetch(url,locateCell?{cache:'no-store'}:undefined);if(!r.ok)throw new Error(`HTTP ${r.status}`);const data=await r.text();if(/^\s*<!doctype html|^\s*<html/i.test(data))throw new Error('Google вернул страницу вместо CSV');return toWords(parseCSV(data,{keepEmptyRows:true}),{includeSheetCell:locateCell});}catch(e){last=e;}}
+async function readPublicSheet(sheet,locateCell,signal){const urls=[`https://docs.google.com/spreadsheets/d/${sheet.id}/export?format=csv&gid=${sheet.gid}`,`https://docs.google.com/spreadsheets/d/${sheet.id}/gviz/tq?tqx=out%3Acsv&gid=${sheet.gid}`];let last;
+  for(const url of urls){try{const r=await fetch(url,{cache:'no-store',signal});if(!r.ok)throw new Error(`HTTP ${r.status}`);const data=await r.text();if(/^\s*<!doctype html|^\s*<html/i.test(data))throw new Error('Google вернул страницу вместо CSV');return toWords(parseCSV(data,{keepEmptyRows:true}),{includeSheetCell:locateCell});}catch(e){last=e;}}
   throw new Error(`Не удалось прочитать таблицу без авторизации: ${last?.message||'ошибка сети'}. Попробуй предоставить доступ по ссылке или подключить Google OAuth.`);
 }
-async function readPrivateSheet(sheet,locateCell,sheetRange){if(!state.googleToken)throw new Error('Сначала разреши доступ Google.');
+async function readPrivateSheet(sheet,locateCell,sheetRange,signal){if(!state.googleToken)throw new Error('Сначала разреши доступ Google.');
   const base=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheet.id)}`;
   const headers={Authorization:`Bearer ${state.googleToken}`};
-  const meta=await fetch(`${base}?fields=sheets.properties`,{headers});if(!meta.ok)throw new Error(`Google Sheets API: ${meta.status}`);
+  const meta=await fetch(`${base}?fields=sheets.properties`,{headers,signal,cache:'no-store'});if(!meta.ok)throw new Error(`Google Sheets API: ${meta.status}`);
   const data=await meta.json(),pages=data.sheets.map(s=>s.properties);
   const page=(sheetRange?pages.find(p=>p.title===sheetRange):pages.find(p=>String(p.sheetId)===sheet.gid))||pages[0];
   if(!page)throw new Error('В таблице нет листов.');
   const range=`'${page.title.replace(/'/g,"''")}'!A:ZZ`;
-  const r=await fetch(`${base}/values/${encodeURIComponent(range)}`,{headers});if(!r.ok)throw new Error(`Нет доступа к данным листа: HTTP ${r.status}`);
+  const r=await fetch(`${base}/values/${encodeURIComponent(range)}`,{headers,signal,cache:'no-store'});if(!r.ok)throw new Error(`Нет доступа к данным листа: HTTP ${r.status}`);
   const words=toWords((await r.json()).values||[],{includeSheetCell:locateCell});
   return {words,gid:String(page.sheetId)};
 }
-async function readSheetWords(sheet,{locateCell=false,sheetRange=state.range}={}){
+async function readSheetWords(sheet,{locateCell=false,sheetRange=state.range,signal}={}){
   try{
-    return {words:await readPublicSheet(sheet,locateCell),gid:sheet.gid};
+    return {words:await readPublicSheet(sheet,locateCell,signal),gid:sheet.gid};
   }catch(error){
-    if(state.googleToken)return readPrivateSheet(sheet,locateCell,sheetRange);
+    if(state.googleToken)return readPrivateSheet(sheet,locateCell,sheetRange,signal);
     throw error;
   }
 }
@@ -658,8 +659,43 @@ async function refreshSheet(messageId='sheet-message',sheet=state.sheet,range=st
   }catch(e){if(owner===localKey()){startupFailed("Не удалось загрузить словарь.");renderSettings();note(messageId,e.message);}}
   finally{readingSheet=false;}
 }
+// Startup checks only append new cards. Manual refresh remains available for edits and removals.
+async function scanConnectedSheet(){
+  if(readingSheet||inTrial()||state.source!=='sheet'||!state.sheet||!state.words.length)return;
+  const owner=localKey(),sheet=state.sheet,range=state.range;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+  readingSheet=true;
+  try{
+    const {words}=await readSheetWords(checkedSheet(sheet),{sheetRange:range,signal:controller.signal});
+    if(owner!==localKey()||state.sheet!==sheet||state.range!==range||state.source!=='sheet'||switchingTrial)return;
+    const additions=planSheetAdditions(words,state.words,usesLegacyMap(sheet));
+    if(!additions.length)return;
+    const addedIds=newlySeenWordIds(state.words,additions,state.wordAdditions);
+    state.words=[...state.words,...additions];
+    if(state.session){
+      const ids=additions.map(word=>word.id);
+      state.session.pool.push(...ids);
+      if(state.studyMode==='normal'){
+        state.session.words.push(...ids);
+        state.session.queue.push(...ids);
+      }
+    }
+    const addedOn=localDayKey(Date.now());
+    if(addedIds.length)state.wordAdditions=mergeWordAdditionMaps(state.wordAdditions,{[addedOn]:addedIds});
+    await saveLocal();
+    if(owner!==localKey())return;
+    renderStudy();renderHistory();renderWords();
+    if(state.user&&addedIds.length){
+      try{await syncVocabularyAdditions(addedIds.map(wordId=>({wordId,addedOn})));state.wordAdditionSyncError=false;}
+      catch(error){state.wordAdditionSyncError=true;console.warn('Vocabulary additions sync failed:',error);}
+    }
+  }catch(error){
+    // Keep the cached dictionary available when offline or when Google requires authorization.
+    console.warn('Automatic dictionary check skipped:',error);
+  }finally{clearTimeout(timeout);readingSheet=false;}
+}
 $('save-sheet').onclick=async()=>{
-  const sheet=$('sheet-url').value.trim(),range=$('sheet-range').value.trim();
+  const sheet=$('sheet-url').value.trim(),range=sheet===state.sheet?state.range:'';
   if(inTrial()){
     try{checkedSheet(sheet);}catch(e){note('sheet-message',e.message);return;}
     await exitTrial();
@@ -670,7 +706,7 @@ $('save-sheet').onclick=async()=>{
 
 function authorizeGoogle(){if(!cfg.googleOAuthClientId){note('sheet-message','В config.js нужен googleOAuthClientId.');return;}
   if(!window.google?.accounts?.oauth2){note('sheet-message','Не удалось загрузить Google Identity Services.');return;}
-  const client=window.google.accounts.oauth2.initTokenClient({client_id:cfg.googleOAuthClientId,scope:'https://www.googleapis.com/auth/spreadsheets.readonly',callback:(res)=>{if(res.error){note('sheet-message',res.error);return;}state.googleToken=res.access_token;note('sheet-message','Доступ разрешён. Нажми «Подключить / обновить».');}});client.requestAccessToken({prompt:'consent'});
+  const client=window.google.accounts.oauth2.initTokenClient({client_id:cfg.googleOAuthClientId,scope:'https://www.googleapis.com/auth/spreadsheets.readonly',callback:(res)=>{if(res.error){note('sheet-message',res.error);return;}state.googleToken=res.access_token;note('sheet-message','Доступ разрешён.');void scanConnectedSheet();}});client.requestAccessToken({prompt:'consent'});
 }
 $('google-sheet-auth').onclick=authorizeGoogle;
 function download(name,data){const blob=new Blob([data],{type:'application/json;charset=utf-8'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),500);}
@@ -925,7 +961,7 @@ async function init(){
     startupFailed('Не удалось открыть приложение.');
   }finally{
     starting=false;
-    if(!startupError)showApp();
+    if(!startupError){showApp();void scanConnectedSheet();}
     else{
       $('startup').classList.remove('busy');
       $('startup-status').textContent=startupError;
