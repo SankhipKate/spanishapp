@@ -46,8 +46,9 @@
     <main>
       <section id="page-study" class="page active">
         <div class="filter-pills"><button id="repeat-training" class="active" type="button">Особенные слова <span id="repeat-training-count">0</span></button><button id="normal-training" type="button">Основная</button><button id="post-training" type="button">Постпрактика</button></div>
+        <div id="trial-banner" class="panel hidden"><p>Пробный словарь · 100 слов. Прогресс хранится на этом устройстве отдельно от личного словаря.</p><button id="exit-trial" class="secondary" type="button">Вернуться к личному словарю</button></div>
         <div id="study-notice" class="notice hidden" role="status"></div>
-        <div id="study-empty" class="panel empty"><h2>Подключи словарь</h2><p>Добавь ссылку на Google Таблицу в настройках или попробуй демонстрационный набор.</p><div class="button-row"><button id="go-settings" class="primary">Подключить таблицу</button><button id="load-demo" class="secondary">Попробовать пример</button></div></div>
+        <div id="study-empty" class="panel empty"><h2>Подключи словарь</h2><p>Добавь ссылку на Google Таблицу в настройках или попробуй демонстрационный набор.</p><div class="button-row"><button id="go-settings" class="primary">Подключить таблицу</button><button id="load-demo" class="secondary">Попробовать 100 слов</button></div></div>
         <div id="study-card" class="panel quiz hidden">
           
           <div class="quiz-prompt-row">
@@ -92,6 +93,7 @@
       </section>
       <section id="page-words" class="page"><div class="filter-pills"><button data-word-filter="all" class="active" type="button">Все слова</button><button data-word-filter="fix" type="button">✎ Fix me <span id="fix-count">0</span></button><button data-word-filter="repeat" type="button">↻ Особенные слова <span id="repeat-count">0</span></button><button data-word-filter="mastered" type="button">✓ Убрать из повторения <span id="mastered-count">0</span></button></div><div class="panel"><input id="word-search" placeholder="Поиск по словам…" aria-label="Поиск по словам"/><div class="table-wrap"><table><thead><tr><th>Русский</th><th>Испанский</th><th>Отметки</th></tr></thead><tbody id="words-table"></tbody></table></div><div id="words-empty" class="muted table-empty">Пока нет слов.</div></div></section>
       <section id="page-settings" class="page"><h1>Настройки</h1>
+        <div class="panel form-panel"><h2>Пробный словарь</h2><button id="trial-settings" class="secondary" type="button">Попробовать 100 слов</button></div>
         <details class="panel" id="new-user-guide">
           <summary style="cursor:pointer;font-weight:700">Как добавить нового пользователя</summary>
           <p>Аккаунт нужен для сохранения словаря, подсчёта твоей статистики и ведения истории занятий. Аккаунт создаётся при первом входе.</p>
@@ -191,6 +193,6 @@ function assignIds(sheet, first, last) {
   </div>
   <dialog id="login-dialog"><form method="dialog" class="dialog-inner"><div class="dialog-header"><h2>Вход</h2><button value="cancel" class="close" aria-label="Закрыть">×</button></div><p class="muted">Войди через Google для синхронизации между устройствами. Существующую резервную копию можно импортировать после входа.</p><button id="google-login" type="button" class="primary full">Войти через Google</button><p class="muted">Или войди по электронной почте:</p><label for="login-email">Email</label><input id="login-email" type="email" placeholder="name@example.com"/><button id="send-login" type="button" class="primary full">Отправить ссылку для входа</button><p id="login-message" class="inline-msg"></p><button id="logout" type="button" class="text-button hidden">Выйти из аккаунта</button></form></dialog>
   <script src="./config.js"></script>
-  <script type="module" src="./app.js?v=385"></script>
+  <script type="module" src="./app.js?v=386"></script>
 </body>
 </html>
