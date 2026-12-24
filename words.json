@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-23T16:48:19.650Z",
-  "count": 1544,
+  "updatedAt": "2026-12-24T02:07:54.059Z",
+  "count": 1545,
   "words": [
     {
       "ru": "к, в, на",
@@ -6180,6 +6180,10 @@
     {
       "ru": "проверять",
       "es": "chequear"
+    },
+    {
+      "ru": "быть привыкшим к чему-либо",
+      "es": "Estar acostumbrado a"
     }
   ]
 }
