@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-24T16:01:35.326Z",
-  "count": 1548,
+  "updatedAt": "2026-12-25T07:58:36.720Z",
+  "count": 1552,
   "words": [
     {
       "ru": "к, в, на",
@@ -6196,6 +6196,22 @@
     {
       "ru": "живот (Арг) / вата, ватин",
       "es": "guata"
+    },
+    {
+      "ru": "подбородок",
+      "es": "barbilla"
+    },
+    {
+      "ru": "запястье / кукла",
+      "es": "muñeca"
+    },
+    {
+      "ru": "ноготь",
+      "es": "uña"
+    },
+    {
+      "ru": "локоть",
+      "es": "codo"
     }
   ]
 }
