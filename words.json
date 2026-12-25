@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-25T07:58:36.720Z",
-  "count": 1552,
+  "updatedAt": "2026-12-25T15:31:19.546Z",
+  "count": 1556,
   "words": [
     {
       "ru": "к, в, на",
@@ -6212,6 +6212,22 @@
     {
       "ru": "локоть",
       "es": "codo"
+    },
+    {
+      "ru": "парень, мальчик, юноша",
+      "es": "muchacho"
+    },
+    {
+      "ru": "седой волос",
+      "es": "cana"
+    },
+    {
+      "ru": "чудесный, замечательный",
+      "es": "maravilloso"
+    },
+    {
+      "ru": "поколение",
+      "es": "generación"
     }
   ]
 }
