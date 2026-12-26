@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="stylesheet" href="./style.css?v=372" />
+  <link rel="stylesheet" href="./style.css?v=375" />
   <title>Слова — тренажёр переводов</title>
   <style>
     .shell.starting > main, .shell.starting > footer, .shell.starting .top-actions { display:none }
@@ -48,7 +48,7 @@
         <div class="filter-pills"><button id="repeat-training" class="active" type="button">Особенные слова <span id="repeat-training-count">0</span></button><button id="normal-training" type="button">Основная</button><button id="post-training" type="button">Постпрактика</button></div>
         <div id="trial-banner" class="panel hidden"><p>Пробный словарь · 100 слов. Прогресс хранится на этом устройстве отдельно от личного словаря.</p><button id="exit-trial" class="secondary" type="button">Вернуться к личному словарю</button></div>
         <div id="study-notice" class="notice hidden" role="status"></div>
-        <div id="study-empty" class="panel empty"><h2>Подключи словарь</h2><p>Добавь ссылку на Google Таблицу в настройках или попробуй демонстрационный набор.</p><div class="button-row"><button id="go-settings" class="primary">Подключить таблицу</button><button id="load-demo" class="secondary">Попробовать 100 слов</button></div></div>
+        <div id="study-empty" class="panel empty"><h2>Подключи словарь</h2><p>Выбери частотный словарь или подключи свою Google Таблицу.</p><div class="button-row"><button id="go-frequency" class="primary" type="button">Выбрать <strong>существующий</strong> словарь</button><button id="go-settings" class="secondary">Подключить <strong>свою</strong> таблицу слов</button><button id="go-progress" class="secondary hidden" type="button">Перейти в Прогресс</button></div></div>
         <div id="study-card" class="panel quiz hidden">
           
           <div class="quiz-prompt-row">
@@ -56,12 +56,12 @@
                <div class="study-toolbar-left"><button id="previous-word" class="previous-word" type="button" aria-label="Вернуть предыдущее слово" title="Предыдущее слово" disabled>←</button><div id="study-flags" class="study-flags" aria-label="Исправить слово"></div></div>
                <div id="study-repeat" class="study-flags" aria-label="Повторить слово"></div>
              </div>
-             <div class="quiz-word" id="prompt-word"></div>
+             <div class="quiz-word" id="prompt-word"></div><div class="card-example hidden" id="prompt-example" lang="ru"></div>
            </div>
           <div id="answer-input-wrap"><label class="sr-only" for="typed-answer">Твой перевод (необязательно)</label><input id="typed-answer" type="text" placeholder="Перевод" autocomplete="off" spellcheck="false" autocapitalize="off" /></div>
           <div id="answer-stage">
           <button id="reveal" class="primary full">Показать ответ</button>
-          <div id="revealed-area" class="hidden"><div class="answer-box" id="answer-box"><button type="button" id="answer-word" class="answer-word" lang="es" title="Повторить произношение"></button><div id="answer-compare" class="compare-answer hidden"></div></div>
+          <div id="revealed-area" class="hidden"><div class="answer-box" id="answer-box"><button type="button" id="answer-word" class="answer-word" lang="es" title="Повторить произношение"></button><div class="card-example hidden" id="answer-example" lang="es"></div><div id="answer-compare" class="compare-answer hidden"></div></div>
             <div class="rating-grid"><button id="rate-again" class="rating again">Не знаю</button><button id="rate-hard" class="rating hard">Сомневаюсь</button><button id="rate-easy" class="rating easy">Знаю</button></div>
           </div>
           <p class="keyboard-hint">Enter — показать ответ · Enter после ответа — «Знаю»</p>
@@ -74,6 +74,11 @@
         <section class="progress-section" aria-label="Словарь">
           <div class="progress-dictionary-heading"><h2>Словарь</h2><button id="history-refresh" class="secondary" type="button">Обновить</button></div>
           <div id="history-refresh-message" class="inline-msg" role="status" aria-live="polite"></div>
+        <div id="frequency-progress" class="panel frequency-progress hidden">
+          <div><strong id="frequency-progress-title">Частотный словарь</strong><p class="muted tiny" id="frequency-progress-count"></p></div>
+          <button id="frequency-add" class="secondary" type="button">Добавить 10 новых слов</button>
+          <p id="frequency-progress-message" class="inline-msg" role="status" aria-live="polite"></p>
+        </div>
           <div class="progress-cards progress-three">
             <div class="progress-tile"><strong id="total-words">0</strong><span>Всего</span><span class="muted tiny" id="p-total-percent">—</span></div>
             <div class="progress-tile"><strong id="p-learned">0</strong><span>Изучено</span><span class="muted tiny" id="p-learned-percent">—</span></div>
@@ -93,7 +98,29 @@
       </section>
       <section id="page-words" class="page"><div class="filter-pills"><button data-word-filter="all" class="active" type="button">Все слова</button><button data-word-filter="fix" type="button">✎ Fix me <span id="fix-count">0</span></button><button data-word-filter="repeat" type="button">↻ Особенные слова <span id="repeat-count">0</span></button><button data-word-filter="mastered" type="button">✓ Убрать из повторения <span id="mastered-count">0</span></button></div><div class="panel"><input id="word-search" placeholder="Поиск по словам…" aria-label="Поиск по словам"/><div class="table-wrap"><table><thead><tr><th>Русский</th><th>Испанский</th><th>Отметки</th></tr></thead><tbody id="words-table"></tbody></table></div><div id="words-empty" class="muted table-empty">Пока нет слов.</div></div></section>
       <section id="page-settings" class="page"><h1>Настройки</h1>
-        <div class="panel form-panel"><h2>Пробный словарь</h2><button id="trial-settings" class="secondary" type="button">Попробовать 100 слов</button></div>
+
+        <div class="panel form-panel" id="frequency-panel">
+          <h2>Частотный словарь</h2>
+          <p class="muted">Не нужно создавать Google Таблицу. Добавляй слова из общего пула в свой личный словарь по частоте.</p>
+          <p id="frequency-source-status" class="frequency-source"></p>
+          <label for="frequency-catalog">Словарь</label>
+          <select id="frequency-catalog"></select>
+          <p class="muted tiny" id="frequency-provenance">5000 частотных слов общего испанского с русскими переводами и примерами. Частотность по субтитрам фильмов и сериалов (приближение к разговорной речи); не отдельный региональный корпус.</p>
+          <p class="tiny frequency-source-link"><a href="./frequency-catalogs/SOURCES.md" target="_blank" rel="noopener noreferrer">Источники и лицензии словаря и примеров</a></p><label for="frequency-count">Новых слов в день</label>
+          <input id="frequency-count" type="number" inputmode="numeric" step="1" min="1" max="100" value="10"/>
+          <fieldset id="frequency-mode" class="frequency-mode-options">
+            <legend>Пополнение</legend>
+            <label><input type="radio" name="frequency-mode" value="auto" checked><span>Автоматически при первом открытии за день</span></label>
+            <label><input type="radio" name="frequency-mode" value="manual"><span>Вручную по кнопке</span></label>
+          </fieldset>
+          <p class="muted tiny">Дневная порция добавляется один раз. Её или дополнительные слова можно добавить во вкладке «Прогресс». Слова, которые уже есть в словаре, не повторяются. Пропущенные дни не накапливаются.</p>
+          <div class="button-row">
+            <button id="frequency-save" class="primary" type="button">Выбрать существующий словарь</button>
+            <button id="frequency-return-sheet" class="secondary hidden" type="button">Вернуться к Google Таблице</button>
+          </div>
+          <p class="muted tiny">При смене словаря прежние карточки и история сохраняются. Гость хранит словарь на этом устройстве, вошедший пользователь — в аккаунте. Для пополнения слов в аккаунте требуется интернет.</p>
+          <div id="frequency-message" class="inline-msg" role="status" aria-live="polite"></div>
+        </div><div id="legacy-trial-panel" class="panel form-panel hidden"><h2>Сохранённый пробный словарь</h2><button id="trial-settings" class="secondary" type="button">Вернуться к личному словарю</button></div>
         <details class="panel" id="new-user-guide">
           <summary style="cursor:pointer;font-weight:700">Как добавить нового пользователя</summary>
           <p>Аккаунт нужен для сохранения словаря, подсчёта твоей статистики и ведения истории занятий. Аккаунт создаётся при первом входе.</p>
@@ -154,8 +181,7 @@ function assignIds(sheet, first, last) {
           <p><strong>После добавления новых слов в таблицу</strong> открой в SpanishApp вкладку «Прогресс» и нажми «Обновить».</p>
           <p><strong>Если занимаешься на двух устройствах:</strong> на втором устройстве войди в тот же аккаунт. После синхронизации словарь и прогресс загрузятся автоматически.</p>
         </details>
-        <div class="panel form-panel"><h2>Google Таблица</h2><p class="muted">Вставь ссылку на таблицу. Поддерживаются столбцы <code>A — Дубликаты</code> (испанский) и <code>B — Перевод</code> (русский), а также заголовки «Русский» и «Испанский». Из нескольких форм через / берётся только первая. Необязательный столбец <code>ID</code> сохранит историю при редактировании переводов.</p><label for="sheet-url">Ссылка на Google Таблицу</label><input id="sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"/><div class="button-row"><button id="save-sheet" class="primary">Подключить / обновить</button><button id="google-sheet-auth" class="secondary">Разрешить доступ Google</button></div><div id="sheet-message" class="inline-msg" role="status"></div><p class="muted tiny">При открытии приложения новые слова проверяются автоматически. Кнопка «Обновить» позволяет перечитать таблицу вручную. Открытая таблица доступна по ссылке. Для закрытой таблицы требуется разрешение Google, а владельцу приложения — настройка OAuth Client ID.</p></div>
-        <div class="panel form-panel"><h2>Тренировка</h2><label for="review-mode">Когда заканчиваются новые слова</label><select id="review-mode"><option value="practice">Продолжать в Постпрактике</option><option value="stop">Сообщить, что слова закончились</option></select><p class="muted tiny">При нажатии «Не знаю» слово обязательно возвращается в текущей тренировке. Оценки «Знаю» и «Сомневаюсь» в дополнительной практике обновляют статус, но сохраняют расписание повторений. «Не знаю» возвращает слово в повторение.</p></div>
+        <div id="sheet-panel" class="panel form-panel"><h2>Google Таблица</h2><p class="muted">Вставь ссылку на таблицу. Поддерживаются столбцы <code>A — Дубликаты</code> (испанский) и <code>B — Перевод</code> (русский), а также заголовки «Русский» и «Испанский». Из нескольких форм через / берётся только первая. Необязательный столбец <code>ID</code> сохранит историю при редактировании переводов.</p><label for="sheet-url">Ссылка на Google Таблицу</label><input id="sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"/><div class="button-row"><button id="save-sheet" class="primary">Подключить / обновить</button><button id="google-sheet-auth" class="secondary">Разрешить доступ Google</button></div><div id="sheet-message" class="inline-msg" role="status"></div><p class="muted tiny">При открытии приложения новые слова проверяются автоматически. Кнопка «Обновить» позволяет перечитать таблицу вручную. Открытая таблица доступна по ссылке. Для закрытой таблицы требуется разрешение Google, а владельцу приложения — настройка OAuth Client ID.</p></div>
         <div class="panel form-panel">
           <h2>Озвучка</h2>
           <label for="spanish-voice">Испанский голос на этом устройстве</label>
@@ -169,12 +195,12 @@ function assignIds(sheet, first, last) {
             <pre id="voice-diagnostics-list" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
           </details>
         </div>
-        <div class="panel form-panel"><h2>Обновления</h2><p class="muted">Установлена версия <strong id="settings-app-version">0.36.26</strong></p><button id="check-app-update" class="secondary" type="button">Проверить обновления</button><div id="update-message" class="inline-msg" role="status"></div></div>
+        <div class="panel form-panel"><h2>Обновления</h2><p class="muted">Установлена версия <strong id="settings-app-version">1.36.32</strong></p><button id="check-app-update" class="secondary" type="button">Проверить обновления</button><div id="update-message" class="inline-msg" role="status"></div></div>
         <div class="panel form-panel"><h2>Резервная копия</h2><div class="button-row"><button id="export-data" class="secondary">Экспорт прогресса</button><label for="import-data" class="secondary file-label">Импорт прогресса</label><input type="file" id="import-data" accept="application/json,.json" hidden /></div><div id="import-message" class="inline-msg"></div></div>
       </section>
       <section id="page-help" class="page">
         <h1>Как работает приложение</h1>
-        <div class="panel"><h2>Начало работы</h2><p>Подключите Google Таблицу в настройках или откройте демонстрационный словарь. В таблице первая колонка содержит испанское слово, вторая — русский перевод. Для одного аккаунта прогресс синхронизируется между устройствами после входа.</p><p>При открытии приложение подключается к базе данных, поэтому загрузка может занять пару секунд.</p></div>
+        <div class="panel"><h2>Начало работы</h2><p>Выбери существующий словарь или подключи свою таблицу слов. В Google Таблице первая колонка содержит испанское слово, вторая — русский перевод. Для одного аккаунта прогресс синхронизируется между устройствами после входа.</p><p>При открытии приложение подключается к базе данных, поэтому загрузка может занять пару секунд.</p></div>
         <div class="panel"><h2>Тренировка</h2><p>В Основной тренировке плановые повторения, включая просроченные, чередуются с новыми словами по одному. Когда одна группа заканчивается, продолжается другая. Введите перевод, откройте ответ и оцените себя. При «Не знаю» слово вернётся после пяти других уникальных карточек.</p></div>
         <div class="panel review-rules" aria-label="Интервальное повторение">
           <h2>Интервальное повторение</h2>
@@ -183,16 +209,16 @@ function assignIds(sheet, first, last) {
           <div class="rule-line"><strong>Не знаю</strong><span>Слово остаётся назначенным на сегодня и возвращается после пяти других уникальных слов во всех трёх тренировках.</span></div><p>В разделе «Когда повторять» строка «Сегодня» включает также все просроченные слова. После оценки слово перестаёт учитываться, если новая дата повторения находится в будущем.</p>
         </div>
 
-        <div class="panel"><h2>Постпрактика</h2><p>Если в настройках выбрано продолжение тренировки, после Основной приложение автоматически переходит к словам с последней оценкой «Сомневаюсь» или «Не знаю». Оценки «Знаю» и «Сомневаюсь» обновляют статус, сохраняя уже запланированную дату повторения. После оценки «Не знаю» слово возвращается на повторение.</p></div>
+        <div class="panel"><h2>Постпрактика</h2><p>После завершения Основной приложение автоматически переходит к словам с последней оценкой «Сомневаюсь» или «Не знаю». Оценки «Знаю» и «Сомневаюсь» обновляют статус, сохраняя уже запланированную дату повторения. После оценки «Не знаю» слово возвращается на повторение.</p></div>
         <div class="panel"><h2>Отметки слов</h2><p>✓ «Знаю окончательно» исключает слово из всех тренировок и учитывает его как изученное в общей статистике слов. Отметка не создаёт оценку в истории и не назначает интервал повторения; её можно убрать в словаре. Кнопка ↻ добавляет слово в тренировку «Особенные слова», а ✎ помогает отметить слова для исправления.</p></div>
         <div class="panel"><h2>Словарь, поиск и статистика</h2><p>Слова можно искать без испанских ударений: panuelo найдёт pañuelo, camion — camión, pinguino — pingüino. Оригинальное написание сохраняется. «Прогресс» показывает статистику по дням и расписание следующих повторений, включая просроченные слова в строке «Сегодня».</p></div>
         <div class="panel"><h2>Синхронизация и резервные копии</h2><p>Вход через один аккаунт позволяет синхронизировать оценки, историю и отметки между устройствами. В настройках можно экспортировать прогресс в JSON и позже импортировать его обратно.</p></div>
       </section>
     </main>
-    <footer class="app-version-footer"><span id="app-version">SpanishApp · v0.36.26</span></footer>
+    <footer class="app-version-footer"><span id="app-version">SpanishApp · v1.36.32</span></footer>
   </div>
   <dialog id="login-dialog"><form method="dialog" class="dialog-inner"><div class="dialog-header"><h2>Вход</h2><button value="cancel" class="close" aria-label="Закрыть">×</button></div><p class="muted">Войди через Google для синхронизации между устройствами. Существующую резервную копию можно импортировать после входа.</p><button id="google-login" type="button" class="primary full">Войти через Google</button><p class="muted">Или войди по электронной почте:</p><label for="login-email">Email</label><input id="login-email" type="email" placeholder="name@example.com"/><button id="send-login" type="button" class="primary full">Отправить ссылку для входа</button><p id="login-message" class="inline-msg"></p><button id="logout" type="button" class="text-button hidden">Выйти из аккаунта</button></form></dialog>
   <script src="./config.js"></script>
-  <script type="module" src="./app.js?v=387"></script>
+  <script type="module" src="./app.js?v=391"></script>
 </body>
 </html>

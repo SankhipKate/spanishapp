@@ -116,3 +116,43 @@
 #answer-word:active{opacity:.7}
 #spanish-voice{width:100%;min-width:0;max-width:100%;padding:10px;border:1px solid #bed2c7;border-radius:10px;background:white;color:inherit}
 #voice-info{overflow-wrap:anywhere}
+
+/* Frequency controls retain the compact cards and stack on small screens. */
+.frequency-progress{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;}
+.frequency-progress>div{flex:1 1 200px;min-width:0;}
+.frequency-progress p{margin:4px 0 0;}
+.frequency-progress .inline-msg{flex-basis:100%;margin:0;}
+.frequency-progress .inline-msg:empty{display:none;}
+.frequency-source{font-size:.9rem;font-weight:600;}
+#frequency-panel,#sheet-panel{scroll-margin-top:4.5rem;}
+#frequency-panel label{display:block;}
+@media(max-width:420px){.frequency-progress>button{width:100%;}}
+
+/* Only frequency dictionaries have contextual examples. */
+#go-frequency strong,#go-settings strong{font-weight:800;}
+/* Usage example on each training side. */
+.card-example{font-size:14px;line-height:1.4;font-weight:400;color:#526a5c;text-align:center;max-width:100%;white-space:normal;overflow-wrap:break-word;}
+#prompt-example{margin:-9px auto 18px;padding:0 4px;}
+#revealed-area .answer-box{flex-direction:column;gap:5px;}
+#answer-example{color:#526a5c;margin:0 auto 4px;}
+@media(max-width:560px){.card-example{font-size:13px;}#prompt-example{margin:-7px auto 14px;}}
+#page-words.frequency-words td:first-child,#page-words.frequency-words td:nth-child(2){vertical-align:top;overflow-wrap:anywhere;}
+#page-words.frequency-words .word-audio{overflow-wrap:anywhere;white-space:normal;max-width:100%;}
+@media(max-width:560px){
+  #page-words.frequency-words table{table-layout:fixed;}
+  #page-words.frequency-words th:nth-child(1){width:43%;}
+  #page-words.frequency-words th:nth-child(2){width:39%;}
+  #page-words.frequency-words th:nth-child(3){width:18%;padding-left:2px;padding-right:2px;font-size:11px;}
+  #page-words.frequency-words td{padding:12px 5px;}
+  #page-words.frequency-words .word-actions{white-space:normal;}
+  #page-words.frequency-words .word-actions .flag-button{margin:0 2px 4px 0;}
+}
+
+.frequency-source-link a{color:#126e53;}
+.frequency-mode-options{border:1px solid #d6e1d9;border-radius:11px;padding:4px 14px 6px;margin:15px 0 8px;min-width:0;}
+.frequency-mode-options legend{font-size:13px;font-weight:700;padding:0 5px;}
+.form-panel .frequency-mode-options label{display:flex;gap:9px;align-items:flex-start;line-height:1.35;font-size:14px;font-weight:500;margin:7px 0!important;}
+.frequency-mode-options input{width:16px;height:16px;min-width:16px;flex-shrink:0;padding:0;margin:2px 0 0;accent-color:#126e53;}
+.frequency-mode-options label span{overflow-wrap:break-word;}
+#frequency-mode label{display:flex!important;align-items:flex-start;gap:9px;}
+#frequency-mode label span{display:block;flex:1;min-width:0;}

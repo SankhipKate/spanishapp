@@ -1,0 +1,14 @@
+{
+  "baselineMissingTop5000": 1565,
+  "addedMissingOriginal": 1565,
+  "glossReviewOverrides": 1276,
+  "reviewedPairs": 65,
+  "previousPairReplacedOnTop5000": 64,
+  "changedGlossTop5000": 1848,
+  "newTailPairs": 12,
+  "exclusions": 12,
+  "activePairs": 5000,
+  "highestSourceRank": 5012,
+  "unreviewedTailMissing": 3639,
+  "editorialLedgerRows": 2046
+}
