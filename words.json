@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-25T15:31:19.546Z",
-  "count": 1556,
+  "updatedAt": "2026-12-26T06:54:13.683Z",
+  "count": 1572,
   "words": [
     {
       "ru": "к, в, на",
@@ -6170,7 +6170,7 @@
       "es": "musculoso"
     },
     {
-      "ru": "худой, тонкий",
+      "ru": "стройный, худощавый; тонкий",
       "es": "delgado"
     },
     {
@@ -6228,6 +6228,70 @@
     {
       "ru": "поколение",
       "es": "generación"
+    },
+    {
+      "ru": "ворчать, бурчать, выражать недовольство",
+      "es": "refunfuñar"
+    },
+    {
+      "ru": "архитектура",
+      "es": "arquitectura"
+    },
+    {
+      "ru": "астрономия",
+      "es": "astronomía"
+    },
+    {
+      "ru": "экономика",
+      "es": "economía"
+    },
+    {
+      "ru": "демократия",
+      "es": "democracia"
+    },
+    {
+      "ru": "грамматика",
+      "es": "gramática"
+    },
+    {
+      "ru": "философия",
+      "es": "filosofía"
+    },
+    {
+      "ru": "биология",
+      "es": "biología"
+    },
+    {
+      "ru": "планета",
+      "es": "planeta"
+    },
+    {
+      "ru": "атом",
+      "es": "átomo"
+    },
+    {
+      "ru": "теория",
+      "es": "teoría"
+    },
+    {
+      "ru": "молекула",
+      "es": "molécula"
+    },
+    {
+      "ru": "нейрон",
+      "es": "neurona"
+    },
+    {
+      "ru": "индустрия, промышленность",
+      "es": "industria"
+    },
+    {
+      "ru": "драма",
+      "es": "drama"
+    },
+    {
+      "ru": "тайна, загадка",
+      "es": "misterio"
     }
   ]
 }
