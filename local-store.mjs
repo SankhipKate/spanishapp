@@ -37,3 +37,20 @@ export async function setLocalRecord(key,value){
   tx.onabort=()=>reject(tx.error||new Error('Local save was aborted'));
  });
 }
+
+// The read and write share a single transaction so simultaneous guest tabs
+// cannot each issue the day's regular batch from the same stale snapshot.
+export async function updateLocalRecord(key,updater){
+ const db=await openDatabase();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE);
+  const request=store.get(key);let result,error;
+  request.onsuccess=()=>{
+   try{result=updater(request.result);store.put(result.profile,key);}
+   catch(e){error=e;tx.abort();}
+  };
+  tx.oncomplete=()=>resolve(result);
+  tx.onerror=()=>reject(error||tx.error||new Error('Could not update local record'));
+  tx.onabort=()=>reject(error||tx.error||new Error('Local update was aborted'));
+ });
+}
