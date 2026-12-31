@@ -130,7 +130,7 @@
             <li><strong>Открой SpanishApp на устройстве, на котором будешь заниматься.</strong> Если открыт другой аккаунт, нажми «Аккаунт» → «Выйти из аккаунта». Затем выбери «Войти» → «Войти через Google» и укажи свой Google-аккаунт. Данные входа сохраняются на устройстве. При каждом открытии приложения вход выполняется автоматически, пока действует сессия.</li>
             <li><strong>Подключи таблицу.</strong> В «Настройках» вставь ссылку в поле «Ссылка на Google Таблицу». Нажми «Подключить / обновить» и сверь количество загруженных слов с таблицей.</li>
           </ol>
-          <p><strong>Для чего нужен ID?</strong> Постоянный ID сохраняет связь карточки с историей занятий при исправлении слова или перевода. При сортировке выделяй все три столбца вместе. Если хочешь использовать ID, настрой их до первой тренировки.</p>
+          <p><strong>Для чего нужен ID?</strong> Постоянный ID сохраняет связь карточки с историей занятий при исправлении слова или перевода. При сортировке выделяй все столбцы словаря вместе, включая примеры. Если хочешь использовать ID, настрой их до первой тренировки.</p>
           <details id="id-guide">
             <summary style="cursor:pointer;font-weight:700">Как настроить автоматическое заполнение ID</summary>
             <ol style="padding-left:1.4em;line-height:1.5">
@@ -181,7 +181,7 @@ function assignIds(sheet, first, last) {
           <p><strong>После добавления новых слов в таблицу</strong> открой в SpanishApp вкладку «Прогресс» и нажми «Обновить».</p>
           <p><strong>Если занимаешься на двух устройствах:</strong> на втором устройстве войди в тот же аккаунт. После синхронизации словарь и прогресс загрузятся автоматически.</p>
         </details>
-        <div id="sheet-panel" class="panel form-panel"><h2>Google Таблица</h2><p class="muted">Вставь ссылку на таблицу. Поддерживаются столбцы <code>A — Дубликаты</code> (испанский) и <code>B — Перевод</code> (русский), а также заголовки «Русский» и «Испанский». Из нескольких форм через / берётся только первая. Необязательный столбец <code>ID</code> сохранит историю при редактировании переводов.</p><label for="sheet-url">Ссылка на Google Таблицу</label><input id="sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"/><div class="button-row"><button id="save-sheet" class="primary">Подключить / обновить</button><button id="google-sheet-auth" class="secondary">Разрешить доступ Google</button></div><div id="sheet-message" class="inline-msg" role="status"></div><p class="muted tiny">При открытии приложения новые слова проверяются автоматически. Кнопка «Обновить» позволяет перечитать таблицу вручную. Открытая таблица доступна по ссылке. Для закрытой таблицы требуется разрешение Google, а владельцу приложения — настройка OAuth Client ID.</p></div>
+        <div id="sheet-panel" class="panel form-panel"><h2>Google Таблица</h2><p class="muted">Вставь ссылку на таблицу. Поддерживаются столбцы <code>A — Дубликаты</code> (испанский) и <code>B — Перевод</code> (русский), а также заголовки «Русский» и «Испанский». Из нескольких форм через / берётся только первая. Необязательный столбец <code>ID</code> сохранит историю при редактировании переводов.</p><p class="muted tiny">Для примеров в первой строке добавь необязательные заголовки <code>exampleEs</code> (испанский пример) и <code>exampleRu</code> (русский перевод). Если заполнены обе ячейки карточки, русский пример виден до раскрытия ответа, испанский — после. Старые таблицы без примеров работают как раньше.</p><label for="sheet-url">Ссылка на Google Таблицу</label><input id="sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"/><div class="button-row"><button id="save-sheet" class="primary">Подключить / обновить</button><button id="google-sheet-auth" class="secondary">Разрешить доступ Google</button></div><div id="sheet-message" class="inline-msg" role="status"></div><p class="muted tiny">При открытии приложения новые слова и примеры проверяются автоматически. Кнопка «Обновить» позволяет перечитать таблицу вручную. Открытая таблица доступна по ссылке. Для закрытой таблицы требуется разрешение Google, а владельцу приложения — настройка OAuth Client ID.</p></div>
         <div class="panel form-panel">
           <h2>Озвучка</h2>
           <label for="spanish-voice">Испанский голос на этом устройстве</label>
@@ -195,7 +195,7 @@ function assignIds(sheet, first, last) {
             <pre id="voice-diagnostics-list" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
           </details>
         </div>
-        <div class="panel form-panel"><h2>Обновления</h2><p class="muted">Установлена версия <strong id="settings-app-version">1.36.32</strong></p><button id="check-app-update" class="secondary" type="button">Проверить обновления</button><div id="update-message" class="inline-msg" role="status"></div></div>
+        <div class="panel form-panel"><h2>Обновления</h2><p class="muted">Установлена версия <strong id="settings-app-version">1.36.34</strong></p><button id="check-app-update" class="secondary" type="button">Проверить обновления</button><div id="update-message" class="inline-msg" role="status"></div></div>
         <div class="panel form-panel"><h2>Резервная копия</h2><div class="button-row"><button id="export-data" class="secondary">Экспорт прогресса</button><label for="import-data" class="secondary file-label">Импорт прогресса</label><input type="file" id="import-data" accept="application/json,.json" hidden /></div><div id="import-message" class="inline-msg"></div></div>
       </section>
       <section id="page-help" class="page">
@@ -215,10 +215,10 @@ function assignIds(sheet, first, last) {
         <div class="panel"><h2>Синхронизация и резервные копии</h2><p>Вход через один аккаунт позволяет синхронизировать оценки, историю и отметки между устройствами. В настройках можно экспортировать прогресс в JSON и позже импортировать его обратно.</p></div>
       </section>
     </main>
-    <footer class="app-version-footer"><span id="app-version">SpanishApp · v1.36.32</span></footer>
+    <footer class="app-version-footer"><span id="app-version">SpanishApp · v1.36.34</span></footer>
   </div>
   <dialog id="login-dialog"><form method="dialog" class="dialog-inner"><div class="dialog-header"><h2>Вход</h2><button value="cancel" class="close" aria-label="Закрыть">×</button></div><p class="muted">Войди через Google для синхронизации между устройствами. Существующую резервную копию можно импортировать после входа.</p><button id="google-login" type="button" class="primary full">Войти через Google</button><p class="muted">Или войди по электронной почте:</p><label for="login-email">Email</label><input id="login-email" type="email" placeholder="name@example.com"/><button id="send-login" type="button" class="primary full">Отправить ссылку для входа</button><p id="login-message" class="inline-msg"></p><button id="logout" type="button" class="text-button hidden">Выйти из аккаунта</button></form></dialog>
   <script src="./config.js"></script>
-  <script type="module" src="./app.js?v=391"></script>
+  <script type="module" src="./app.js?v=393"></script>
 </body>
 </html>
