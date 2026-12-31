@@ -29,6 +29,10 @@ export function toWords(rows, {includeSheetCell=false}={}){
   // A legacy sheet may use unrecognised column titles; avoid treating them as vocabulary.
   const unknownHeading=!hasHeader&&['palabra','word','vocabulary','meaning','translation','значение'].some(x=>header.includes(x));
   const id=find(['id','ид','идентификатор']);
+  // Optional paired examples are named columns, never inferred from positions.
+  // Existing IDs and the Spanish/Russian word strings are independent of them.
+  const exampleEs=hasHeader?find(['examplees','примернаиспанском','примериспанский']):-1;
+  const exampleRu=hasHeader?find(['exampleru','примернарусском','примеррусский']):-1;
   if(r<0||e<0||r===e)throw new Error('Нужны два столбца: испанское слово и русский перевод.');
   let column='';
   if(includeSheetCell){
@@ -58,6 +62,11 @@ export function toWords(rows, {includeSheetCell=false}={}){
     const key=(id>=0&&rows[i][id])?`id:${rows[i][id].trim()}`:`text:${ru.toLocaleLowerCase('ru')}|${es.toLocaleLowerCase('es')}`;
     if(seen.has(key))continue;seen.add(key);
     const word={id:key,ru,es,sheetRow:i+1};
+    const esExample=String(rows[i][exampleEs]??'').trim();
+    const ruExample=String(rows[i][exampleRu]??'').trim();
+    if(exampleEs>=0&&exampleRu>=0&&esExample&&ruExample){
+      word.exampleEs=esExample;word.exampleRu=ruExample;
+    }
     if(includeSheetCell)word.sheetCell=column+word.sheetRow;
     words.push(word);
   }

@@ -1,8 +1,8 @@
-import {planSheetAdditions} from './sheet-scan.mjs?v=1';
+import {planSheetAdditions,refreshSheetExamples} from './sheet-scan.mjs?v=2';
 import {trialWords} from './trial-vocabulary.mjs?v=1';
 import {usesLegacyMap,checkedSheet,writeProfile,restoreProfile} from './sheet-profile.mjs?v=2';
 import {active,resolveId,validateSheet,migrate,removedCards} from './stable.mjs?v=3';
-import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,continueRetriesInMain,continueRetriesInPost,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=374';
+import {parseCSV,toWords,parseSheetUrl,recordRating,recordAssessment,searchKey,createSession,copySession,nextInSession,rateInSession,learnedWordCount,continueRetriesInMain,continueRetriesInPost,nextModeAfterTraining,compareLetters,recoverLegacyProgress,retainWordIds,localDayKey,isDueOnCalendarDay,scheduledReviews,todayTrainingStats,dailyRatingStats} from './engine.mjs?v=375';
 import {legacyWordTargetId,remapLegacyMasteredFlags} from './word-identity.mjs?v=1';
 import {readApiResponse,readAllRows} from './cloud-api.mjs?v=32';
 import {mergeReviewMaps,mergeHistoryEvents as mergeHistoryEventsCore} from './sync-merge.mjs?v=32';
@@ -12,7 +12,7 @@ import {getLocalRecord,setLocalRecord,updateLocalRecord} from './local-store.mjs
 import {FREQUENCY_CATALOGS,catalogInfo,validateCatalog,newFrequencyProfile,validateFrequencyProfile,configureFrequency,prepareBatch,refreshCatalogCards,frequencyAdditions,mergeFrequencyBackup,readFrequencyProfile,mutateFrequencyProfile,candidates,dailyAmount} from './frequency.mjs?v=3';
 import {mergeWordAdditionMaps,newlySeenWordIds,percentageOf,uniqueVocabularyAdditionCount} from './vocabulary-growth.mjs?v=2';
 const $=id=>document.getElementById(id), cfg=window.APP_CONFIG||{};
-const APP_VERSION='1.36.32';
+const APP_VERSION='1.36.34';
 async function fetchPublishedVersion(){
  const response=await fetch(`./version.json?check=${Date.now()}`,{cache:'no-store'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
@@ -316,7 +316,16 @@ function renderStudy(){
  const word=state.words.find(w=>w.id===id);
  if(!word){state.session=null;state.displayedId=null;renderStudy();return;}
  renderStudyFlags();
- if(state.displayedId===id)return;
+ if(state.displayedId===id){
+    // When a background Sheet scan updates only examples, keep the typed
+    // answer/reveal state and refresh only the corresponding displayed metadata.
+    if(state.source==='sheet'){
+      setCardExample('prompt-example',word.exampleEs&&word.exampleRu?word.exampleRu:'');
+      if($('revealed-area').classList.contains('hidden'))setCardExample('answer-example','');
+      else showAnswerExample(word);
+    }
+    return;
+  }
  state.displayedId=id;
  if(state.studyMode==='post'&&state.postInitialIds?.has(id)&&!state.postShownIds.has(id)){state.postShownIds.add(id);renderStats();}
   formatPrompt(word.ru);$('answer-word').textContent=word.es;
@@ -932,7 +941,7 @@ async function refreshSheet(messageId='sheet-message',sheet=state.sheet,range=st
   }catch(e){if(owner===localKey()){startupFailed("Не удалось загрузить словарь.");renderSettings();note(messageId,e.message);}}
   finally{readingSheet=false;renderFrequencyProgress();}
 }
-// Startup checks only append new cards. Manual refresh remains available for edits and removals.
+// Startup checks append new cards and refresh examples of unchanged cards. Manual refresh remains available for word edits and removals.
 async function scanConnectedSheet(){
   if(readingSheet||inTrial()||state.source!=='sheet'||!state.sheet||!state.words.length)return;
   const owner=localKey(),sheet=state.sheet,range=state.range;
@@ -942,10 +951,11 @@ async function scanConnectedSheet(){
     const {words}=await readSheetWords(checkedSheet(sheet),{sheetRange:range,signal:controller.signal});
     if(owner!==localKey()||state.sheet!==sheet||state.range!==range||state.source!=='sheet'||switchingTrial)return;
     const additions=planSheetAdditions(words,state.words,usesLegacyMap(sheet));
-    if(!additions.length)return;
+    const updated=refreshSheetExamples(words,state.words);
+    if(!additions.length&&!updated.changed)return;
     const addedIds=newlySeenWordIds(state.words,additions,state.wordAdditions);
-    state.words=[...state.words,...additions];
-    if(state.session){
+    state.words=additions.length?[...updated.words,...additions]:updated.words;
+    if(state.session&&additions.length){
       const ids=additions.map(word=>word.id);
       state.session.pool.push(...ids);
       if(state.studyMode==='normal'){
