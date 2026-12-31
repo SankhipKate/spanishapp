@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-31T01:56:36.905Z",
-  "count": 1701,
+  "updatedAt": "2026-12-31T08:56:02.474Z",
+  "count": 1702,
   "words": [
     {
       "ru": "к, в, на",
@@ -6808,6 +6808,10 @@
     {
       "ru": "металл",
       "es": "metal"
+    },
+    {
+      "ru": "сделать что-то в первый раз",
+      "es": "estrenar"
     }
   ]
 }
