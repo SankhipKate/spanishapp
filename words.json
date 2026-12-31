@@ -2,8 +2,8 @@
   "source": "google-sheets",
   "sheetId": "1-2iEgY-dPHprOXpMZ--IBFe2mvDp2Ji9EywGTpcg9Ns",
   "gid": "0",
-  "updatedAt": "2026-12-30T15:42:11.936Z",
-  "count": 1673,
+  "updatedAt": "2026-12-31T01:56:36.905Z",
+  "count": 1701,
   "words": [
     {
       "ru": "к, в, на",
@@ -6696,6 +6696,118 @@
     {
       "ru": "профессия",
       "es": "profesión"
+    },
+    {
+      "ru": "атмосфера",
+      "es": "atmósfera"
+    },
+    {
+      "ru": "бактерия",
+      "es": "bacteria"
+    },
+    {
+      "ru": "биография",
+      "es": "biografía"
+    },
+    {
+      "ru": "ботаника",
+      "es": "botánica"
+    },
+    {
+      "ru": "бомба / насос",
+      "es": "bomba"
+    },
+    {
+      "ru": "канал",
+      "es": "canal"
+    },
+    {
+      "ru": "цемент",
+      "es": "cemento"
+    },
+    {
+      "ru": "цирк",
+      "es": "circo"
+    },
+    {
+      "ru": "революция",
+      "es": "revolución"
+    },
+    {
+      "ru": "колония / одеколон",
+      "es": "colonia"
+    },
+    {
+      "ru": "конференция / лекция",
+      "es": "conferencia"
+    },
+    {
+      "ru": "конституция",
+      "es": "constitución"
+    },
+    {
+      "ru": "контакт",
+      "es": "contacto"
+    },
+    {
+      "ru": "эффект / последствие",
+      "es": "efecto"
+    },
+    {
+      "ru": "эластичность",
+      "es": "elasticidad"
+    },
+    {
+      "ru": "электричество",
+      "es": "electricidad"
+    },
+    {
+      "ru": "элемент",
+      "es": "elemento"
+    },
+    {
+      "ru": "эпоха",
+      "es": "época"
+    },
+    {
+      "ru": "сфера",
+      "es": "esfera"
+    },
+    {
+      "ru": "стратегия",
+      "es": "estrategia"
+    },
+    {
+      "ru": "структура",
+      "es": "estructura"
+    },
+    {
+      "ru": "эксперимент",
+      "es": "experimento"
+    },
+    {
+      "ru": "бензин",
+      "es": "gasolina"
+    },
+    {
+      "ru": "генетика",
+      "es": "genética"
+    },
+    {
+      "ru": "геометрия",
+      "es": "geometría"
+    },
+    {
+      "ru": "образ, изображение",
+      "es": "imagen"
+    },
+    {
+      "ru": "логика",
+      "es": "lógica"
+    },
+    {
+      "ru": "металл",
+      "es": "metal"
     }
   ]
 }
